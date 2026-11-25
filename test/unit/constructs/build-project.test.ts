@@ -1,3 +1,5 @@
+import * as fs from "fs";
+import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import * as codebuild from "aws-cdk-lib/aws-codebuild";
 import * as iam from "aws-cdk-lib/aws-iam";
@@ -81,5 +83,44 @@ describe("BuildProject", () => {
         "Fn::GetAtt": [Match.stringLikeRegexp("TestKey"), "Arn"],
       },
     });
+  });
+
+  test("acknowledges the false positive E3050 for a role with a path", () => {
+    // ARRANGE
+    const app = new cdk.App();
+    const stack = new cdk.Stack(app, "TestStack");
+    const role = new iam.Role(stack, "TestRole", {
+      path: "/devcontainers/images/test-container/",
+      assumedBy: new iam.ServicePrincipal("codebuild.amazonaws.com"),
+    });
+
+    // ACT
+    new BuildProject(stack, "TestProject", { role });
+    const { directory } = app.synth();
+
+    // ASSERT
+    // The service role is already the role ARN, not a Ref to the role name.
+    Template.fromStack(stack).hasResourceProperties("AWS::CodeBuild::Project", {
+      ServiceRole: {
+        "Fn::GetAtt": [Match.stringLikeRegexp("TestRole"), "Arn"],
+      },
+    });
+
+    const report = JSON.parse(
+      fs.readFileSync(path.join(directory, "validation-report.json"), "utf8")
+    );
+    const [validate] = report.pluginReports;
+    expect(validate.violations).toEqual([]);
+    expect(validate.suppressedViolations).toEqual([
+      expect.objectContaining({
+        ruleName: "E3050",
+        acknowledgedId: "CloudFormation-Validate::E3050",
+        violatingConstructs: [
+          expect.objectContaining({
+            constructPath: "TestStack/TestProject/Project/Resource",
+          }),
+        ],
+      }),
+    ]);
   });
 });
