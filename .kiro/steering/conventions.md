@@ -10,31 +10,39 @@ architecture.
 
 ## Layout
 
-- `bin/` is the CDK app: it reads context, creates the stacks and applies cdk-nag.
-- `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
+- `bin/` is the CDK app: it reads context and calls `buildFactory`.
+- `lib/factory.ts` creates the stacks and applies cdk-nag, with its suppressions and
+  tags. `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
   `lib/pipeline/` has one stateless stack per image or feature, and `lib/constructs/`
   the reusable constructs.
 - `assets/buildspec/` has the CodeBuild buildspecs. They get their parameters only from
   environment variables that the stacks set.
 - `examples/` are inputs for the factory (zipped and uploaded), not part of the app.
-- `test/unit/` has Jest tests that mirror `lib/`.
+- `test/unit/` has Jest tests that mirror `lib/`, and one that validates the buildspecs.
+- `.github/` has the CI workflow and the Dependabot configuration.
 
 ## Checks
 
-Run these before opening a pull request. The commit hooks run the last three.
+Run these before opening a pull request. The commit hooks run lint, the tests and synth.
+CI runs them all on every pull request and every push to `main`.
 
 ```bash
 npm ci
 npx tsc --noEmit
 npm run lint
+npm run format:check
 npm test
 npx cdk synth --quiet   # needs no network or credentials; no "[Error at" lines allowed
+npm audit --omit=dev --audit-level=high
 ```
 
 - Run the CDK CLI as `npx cdk` or `npm run cdk --`. Do not assume a global `cdk`.
 - Do not use `--legacy-peer-deps` or `--force`. `aws-cdk`, `aws-cdk-lib`, `constructs`
-  and `cdk-nag` are pinned and must be bumped together. `cdk-nag` stays on 2.x.
-- Synth prints `CloudFormation-Validate::E3050` warnings. They are known false positives.
+  and `cdk-nag` are pinned and must be bumped together (Dependabot groups them).
+  `cdk-nag` stays on 2.x.
+- Synth prints one known notice, about the `@aws-cdk/core:defaultCrossStackReferences`
+  flag. `BuildProject` acknowledges the `CloudFormation-Validate::E3050` false positive.
+  Treat any other warning as a finding.
 
 ## Git workflow
 
@@ -57,9 +65,10 @@ npx cdk synth --quiet   # needs no network or credentials; no "[Error at" lines 
 
 ## Code
 
-- Prettier formats the code (`.prettierrc`). Match the surrounding code and do not
-  reformat lines you did not change. New files in `bin/` and `lib/` start with the
-  MIT-0 license header.
+- Prettier formats the code (`.prettierrc`). `npm run format` writes the changes and
+  `npm run format:check` verifies them. `.prettierignore` lists the two AWS template
+  files, which stay verbatim. Match the surrounding code and do not reformat lines you
+  did not change. New files in `bin/` and `lib/` start with the MIT-0 license header.
 - Model with constructs, deploy with stacks. Constructs and stacks take props. Only
   `bin/` reads CDK context. Validate required props early and throw an `Error` that
   names the prop. Document props with JSDoc, including `@default`.
@@ -67,7 +76,8 @@ npx cdk synth --quiet   # needs no network or credentials; no "[Error at" lines 
   IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit
   actions and resources. Set removal policies and log retention explicitly.
-- A cdk-nag suppression gets a specific reason and the narrowest scope.
+- A cdk-nag suppression gets a specific reason and the narrowest scope. A test fails on
+  any finding that no suppression covers.
 - Every infrastructure change gets a Jest test (`Template.fromStack`).
 
 ## Dev container inputs
