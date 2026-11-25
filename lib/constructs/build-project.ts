@@ -100,6 +100,14 @@ export class BuildProject extends Construct {
       },
     });
 
+    // The pipeline stacks pass a role with a path. CloudFormation Validate
+    // rule E3050 reports every CodeBuild project that uses such a role.
+    cdk.Validations.of(this.project).acknowledge({
+      id: "CloudFormation-Validate::E3050",
+      reason:
+        "False positive: ServiceRole is already Fn::GetAtt Arn, which keeps the role path. The rule is meant for Ref, which returns the role name without the path.",
+    });
+
     new cdk.aws_cloudwatch.Alarm(this, "BuildFailureAlarm", {
       metric: this.project.metricFailedBuilds(),
       threshold: 1,
