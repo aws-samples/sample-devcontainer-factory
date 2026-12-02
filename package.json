@@ -24,7 +24,7 @@
     "@types/js-yaml": "4.0.9",
     "@types/node": "24.10.1",
     "aws-cdk": "2.1149.0",
-    "eslint": "9.39.1",
+    "eslint": "10.16.0",
     "globals": "16.5.0",
     "jest": "30.2.0",
     "js-yaml": "4.3.2",
