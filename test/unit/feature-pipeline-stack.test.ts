@@ -11,6 +11,11 @@ describe("FeaturePipelineStack", () => {
   ) => {
     const app = new cdk.App();
     const testStack = new cdk.Stack(app, "TestResourceStack");
+    // The stack only holds imported resources, so its template is empty.
+    cdk.Validations.of(testStack).acknowledge({
+      id: "CloudFormation-Validate::F0001",
+      reason: "The stack only holds the imported resources of the test.",
+    });
 
     const mockSourceBucket = s3.Bucket.fromBucketName(
       testStack,
