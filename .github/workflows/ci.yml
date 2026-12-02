@@ -26,7 +26,7 @@ jobs:
           cache: npm
 
       - name: Install the dependencies
-        run: npm ci
+        run: npm ci --no-audit
 
       - name: Type-check
         run: npx tsc --noEmit
@@ -47,7 +47,8 @@ jobs:
       - name: Audit the production dependencies
         run: npm audit --omit=dev --audit-level=high
 
-      # Reports the findings in the development dependencies without failing.
+      # Lists the findings in the development dependencies. A non-zero exit
+      # shows as a warning annotation and does not fail the job.
       - name: Audit all dependencies
-        run: npm audit
-        continue-on-error: true
+        run: |
+          npm audit || echo "::warning title=npm audit::npm audit reported findings or could not run, see the log."
