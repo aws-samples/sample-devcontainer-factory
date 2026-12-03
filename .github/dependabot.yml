@@ -20,6 +20,10 @@ updates:
       - dependency-name: cdk-nag
         update-types:
           - version-update:semver-major
+      # The types follow the Node major that CI and the dev container run.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
