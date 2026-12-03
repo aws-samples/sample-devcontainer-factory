@@ -21,7 +21,9 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/common-utils:2": {},
-    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "24"
+    },
     "ghcr.io/devcontainers/features/python:1": {}
   },
   "remoteUser": "vscode"
