@@ -4,6 +4,13 @@
   "bin": {
     "devcontainer-app": "bin/devcontainer-factory.js"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24",
+      "onFail": "error"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "clean": "rm -r ./dist",
