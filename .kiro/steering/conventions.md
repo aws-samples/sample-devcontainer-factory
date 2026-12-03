@@ -40,9 +40,12 @@ npm audit --omit=dev --audit-level=high
 - Do not use `--legacy-peer-deps` or `--force`. `aws-cdk`, `aws-cdk-lib`, `constructs`
   and `cdk-nag` are pinned and must be bumped together (Dependabot groups them).
   `cdk-nag` stays on 2.x.
-- Synth prints one known notice, about the `@aws-cdk/core:defaultCrossStackReferences`
-  flag. `BuildProject` acknowledges the `CloudFormation-Validate::E3050` false positive.
-  Treat any other warning as a finding.
+- The Node version is declared once, in `devEngines` in `package.json`. npm fails on any
+  other version and CI reads it from there. The node feature of the dev container and the
+  `@types/node` major (held by the ignore in `.github/dependabot.yml`) follow it, so move
+  them together in one pull request.
+- Treat a new warning from synth as a finding. Fix it, or acknowledge a verified false
+  positive next to the code that causes it, with the reason.
 
 ## Git workflow
 
