@@ -11,8 +11,8 @@ architecture.
 ## Layout
 
 - `bin/` is the CDK app: it reads context and calls `buildFactory`.
-- `lib/factory.ts` creates the stacks and applies cdk-nag, with its suppressions and
-  tags. `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
+- `lib/factory.ts` creates the stacks and validates them with cdk-nag, with its
+  acknowledgments and tags. `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
   `lib/pipeline/` has one stateless stack per image or feature, and `lib/constructs/`
   the reusable constructs.
 - `assets/buildspec/` has the CodeBuild buildspecs. They get their parameters only from
@@ -32,14 +32,13 @@ npx tsc --noEmit
 npm run lint
 npm run format:check
 npm test
-npx cdk synth --quiet   # needs no network or credentials; no "[Error at" lines allowed
+npx cdk synth --quiet   # needs no network or credentials; a finding fails it
 npm audit --omit=dev --audit-level=high
 ```
 
 - Run the CDK CLI as `npx cdk` or `npm run cdk --`. Do not assume a global `cdk`.
 - Do not use `--legacy-peer-deps` or `--force`. `aws-cdk`, `aws-cdk-lib`, `constructs`
   and `cdk-nag` are pinned and must be bumped together (Dependabot groups them).
-  `cdk-nag` stays on 2.x.
 - The Node version is declared once, in `devEngines` in `package.json`. npm fails on any
   other version and CI reads it from there. The node feature of the dev container and the
   `@types/node` major (held by the ignore in `.github/dependabot.yml`) follow it, so move
@@ -79,8 +78,9 @@ npm audit --omit=dev --audit-level=high
   IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit
   actions and resources. Set removal policies and log retention explicitly.
-- A cdk-nag suppression gets a specific reason and the narrowest scope. A test fails on
-  any finding that no suppression covers.
+- A cdk-nag acknowledgment (`Validations.of(...).acknowledge`) gets a specific reason and
+  the narrowest scope. Synthesis fails on any finding that no acknowledgment covers, and
+  a test shows that it does.
 - Every infrastructure change gets a Jest test (`Template.fromStack`).
 
 ## Dev container inputs
