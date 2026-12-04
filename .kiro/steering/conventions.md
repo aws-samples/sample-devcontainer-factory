@@ -43,6 +43,13 @@ npm audit --omit=dev --audit-level=high
   other version and CI reads it from there. The node feature of the dev container and the
   `@types/node` major (held by the ignore in `.github/dependabot.yml`) follow it, so move
   them together in one pull request.
+- A dependency or runtime that is deliberately not kept current is an exception. Mark it
+  with a comment that starts with `Exception:`, next to its Dependabot ignore or its pin,
+  and say why it exists, what ends it and where its end-of-life date is published, if it
+  has one. Prefer an exception that lapses by itself, such as ignoring the versions that
+  fail and not a whole major. Read these comments before you update a dependency by hand.
+- `tsconfig.json` lists the ambient `@types` packages in `types`, because TypeScript does
+  not load them on its own. Add a package there when the code needs its globals.
 - Treat a new warning from synth as a finding. Fix it, or acknowledge a verified false
   positive next to the code that causes it, with the reason.
 
