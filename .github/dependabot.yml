@@ -16,10 +16,6 @@ updates:
           - constructs
           - cdk-nag
     ignore:
-      # cdk-nag 3 removes NagSuppressions, which needs its own migration.
-      - dependency-name: cdk-nag
-        update-types:
-          - version-update:semver-major
       # The types follow the Node major that CI and the dev container run.
       - dependency-name: "@types/node"
         update-types:
