@@ -16,10 +16,19 @@ updates:
           - constructs
           - cdk-nag
     ignore:
-      # The types follow the Node major that CI and the dev container run.
+      # Exception: the types follow the Node major that CI and the dev container
+      # run. This ends when the Node version moves, which the Node release
+      # schedule dates: https://github.com/nodejs/Release#release-schedule
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+      # Exception: these releases ship no compiler API, which typescript-eslint,
+      # ts-jest and ts-node need. This ends with the next release: Dependabot
+      # opens a pull request for it, and its CI shows whether they run. If they
+      # do not, extend the range here and say why.
+      - dependency-name: typescript
+        versions:
+          - 7.0.x
 
   - package-ecosystem: github-actions
     directory: /
