@@ -7,7 +7,7 @@
  */
 
 import * as cdk from "aws-cdk-lib";
-import { AwsSolutionsChecks, NagSuppressions } from "cdk-nag";
+import { AwsSolutionsChecks } from "cdk-nag";
 import { FeaturePipelineStack, ImagePipelineStack } from "./pipeline";
 import { WarehouseStack } from "./warehouse-stack";
 
@@ -52,7 +52,8 @@ export interface DevcontainerFactory {
 
 /**
  * Creates the warehouse stack and a pipeline stack for each image and
- * feature in the app, and applies the cdk-nag AWS Solutions checks to the app.
+ * feature in the app, and validates the app with the cdk-nag AWS Solutions
+ * checks. A finding that is not acknowledged fails synthesis.
  */
 export function buildFactory(
   app: cdk.App,
@@ -60,7 +61,7 @@ export function buildFactory(
 ): DevcontainerFactory {
   const { namespace, images = [], features = [] } = props;
 
-  cdk.Aspects.of(app).add(new AwsSolutionsChecks());
+  cdk.Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
 
   /**
    * Create a single devcontainer warehouse for Amazon S3 buckets and KMS keys
@@ -70,18 +71,20 @@ export function buildFactory(
   const warehouseStack = new WarehouseStack(app, "WarehouseStack", {
     namespace,
   });
-  NagSuppressions.addResourceSuppressionsByPath(
-    warehouseStack,
-    "/WarehouseStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role",
-    [
-      { id: "AwsSolutions-IAM4", reason: "CDK custom resource." },
-      { id: "AwsSolutions-IAM5", reason: "Managed by CDK grant()." },
-    ]
+  // The function that S3 bucket notifications create uses the AWS managed
+  // policy AWSLambdaBasicExecutionRole. Acknowledged on its role only.
+  const notificationsHandler = warehouseStack.node.findChild(
+    "BucketNotificationsHandler050a0587b7544547bf325f094a3db834"
   );
+  cdk.Validations.of(notificationsHandler.node.findChild("Role")).acknowledge({
+    id: "AwsSolutions-IAM4",
+    reason: "CDK custom resource.",
+  });
 
-  NagSuppressions.addStackSuppressions(warehouseStack, [
-    { id: "AwsSolutions-KMS5", reason: "Enable for reg. compliance." },
-  ]);
+  cdk.Validations.of(warehouseStack).acknowledge({
+    id: "AwsSolutions-KMS5",
+    reason: "Enable for reg. compliance.",
+  });
 
   cdk.Tags.of(warehouseStack).add(
     "cost-allocation:ApplicationId",
@@ -111,12 +114,10 @@ export function buildFactory(
       );
 
       pipelineStack.addStackDependency(warehouseStack);
-      NagSuppressions.addStackSuppressions(pipelineStack, [
-        {
-          id: "AwsSolutions-IAM5",
-          reason: "Partial-wildcard statements managed by CDK grant().",
-        },
-      ]);
+      cdk.Validations.of(pipelineStack).acknowledge({
+        id: "AwsSolutions-IAM5",
+        reason: "Partial-wildcard statements managed by CDK grant().",
+      });
 
       cdk.Tags.of(pipelineStack).add(
         "cost-allocation:ApplicationId",
@@ -145,12 +146,10 @@ export function buildFactory(
     );
 
     pipelineStack.addStackDependency(warehouseStack);
-    NagSuppressions.addStackSuppressions(pipelineStack, [
-      {
-        id: "AwsSolutions-IAM5",
-        reason: "Wildcard statements managed by grant().",
-      },
-    ]);
+    cdk.Validations.of(pipelineStack).acknowledge({
+      id: "AwsSolutions-IAM5",
+      reason: "Wildcard statements managed by grant().",
+    });
 
     cdk.Tags.of(pipelineStack).add(
       "cost-allocation:ApplicationId",
