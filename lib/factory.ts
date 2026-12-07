@@ -99,10 +99,6 @@ export function buildFactory(
       );
 
       pipelineStack.addStackDependency(warehouseStack);
-      cdk.Validations.of(pipelineStack).acknowledge({
-        id: "AwsSolutions-IAM5",
-        reason: "Partial-wildcard statements managed by CDK grant().",
-      });
 
       cdk.Tags.of(pipelineStack).add(
         "cost-allocation:ApplicationId",
@@ -131,10 +127,6 @@ export function buildFactory(
     );
 
     pipelineStack.addStackDependency(warehouseStack);
-    cdk.Validations.of(pipelineStack).acknowledge({
-      id: "AwsSolutions-IAM5",
-      reason: "Wildcard statements managed by grant().",
-    });
 
     cdk.Tags.of(pipelineStack).add(
       "cost-allocation:ApplicationId",

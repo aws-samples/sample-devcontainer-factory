@@ -127,6 +127,24 @@ export abstract class BasePipelineStack extends cdk.Stack {
 
     // Configure pipeline (implemented by subclasses)
     this.configurePipeline();
+
+    // The wildcards of the two roles come from CDK grants and from CodeBuild,
+    // except the pull access to the repositories of the namespace, which is
+    // written above. cdk-nag cannot name the findings here, because their ids
+    // carry the bootstrap qualifier, the namespace and the exports of the
+    // warehouse stack. The unit tests list the findings that were reviewed, so a
+    // new wildcard in a role fails a test. A wildcard anywhere else in the stack
+    // is not acknowledged and fails synthesis.
+    cdk.Validations.of(this.buildRole).acknowledge({
+      id: "AwsSolutions-IAM5",
+      reason:
+        "CDK and CodeBuild generate these wildcards: the default s3:GetObject*, s3:GetBucket*, s3:List*, kms:ReEncrypt* and kms:GenerateDataKey* actions of the grants on the source, asset and artifact buckets and on the artifact key, the object paths (/*) of the asset and artifact buckets, a log group and a report group pattern for each project, and ecr:GetAuthorizationToken, which only works on all resources. The one hand-written wildcard is the pull access to the repositories of the namespace, which lets a build use the other images and features of the factory.",
+    });
+    cdk.Validations.of(pipelineRole).acknowledge({
+      id: "AwsSolutions-IAM5",
+      reason:
+        "CDK generates these wildcards. CodePipeline reads the source bucket and reads and writes the artifact bucket and its key, and the CDK grants use the default s3:GetObject*, s3:GetBucket*, s3:List*, s3:DeleteObject*, s3:Abort*, kms:ReEncrypt* and kms:GenerateDataKey* actions and the object path (/*) of the artifact bucket.",
+    });
   }
 
   /**
