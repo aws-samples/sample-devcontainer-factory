@@ -81,11 +81,6 @@ export function buildFactory(
     reason: "CDK custom resource.",
   });
 
-  cdk.Validations.of(warehouseStack).acknowledge({
-    id: "AwsSolutions-KMS5",
-    reason: "Enable for reg. compliance.",
-  });
-
   cdk.Tags.of(warehouseStack).add(
     "cost-allocation:ApplicationId",
     `${namespace}/warehouse`

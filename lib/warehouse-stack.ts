@@ -57,6 +57,11 @@ export class WarehouseStack extends cdk.Stack {
       alias: `${this.namespace}/RepositoryKey`,
       description: "Devcontainers ECR repository key",
     });
+    cdk.Validations.of(this.repositoryKey).acknowledge({
+      id: "AwsSolutions-KMS5",
+      reason:
+        "Rotation is off on purpose: it adds cost, and this key only encrypts the ECR repositories. Revisit if a governance requirement asks for it.",
+    });
   }
 
   private createBucket(

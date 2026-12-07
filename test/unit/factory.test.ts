@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as cdk from "aws-cdk-lib";
+import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { buildFactory, DevcontainerFactory } from "../../lib/factory";
@@ -143,25 +144,49 @@ describe("buildFactory", () => {
     });
   });
 
-  test("fails synthesis on a cdk-nag finding that is not acknowledged", () => {
-    const app = new cdk.App();
-    const factory = buildFactory(app, { namespace });
-    // Without server access logs, the bucket breaks AwsSolutions-S1.
-    new s3.Bucket(factory.warehouse, "NonCompliantBucket", {
-      enforceSSL: true,
-    });
-    // CDK prints the report of a failed validation with console.error.
-    const printed = jest.spyOn(console, "error").mockImplementation(() => {});
+  describe("fails synthesis on a cdk-nag finding that is not acknowledged", () => {
+    // Adds one resource that breaks `rule` and expects exactly `findings`, so an
+    // acknowledgment that is wider than it should be shows up as a missing finding.
+    const failsWith = (
+      add: (factory: DevcontainerFactory) => void,
+      rule: string,
+      findings: string[]
+    ) => {
+      const app = new cdk.App();
+      const factory = buildFactory(app, { namespace, images: ["base"] });
+      add(factory);
+      // CDK prints the report of a failed validation with console.error.
+      const printed = jest.spyOn(console, "error").mockImplementation(() => {});
 
-    try {
-      expect(() => app.synth()).toThrow("AwsSolutions-S1");
-    } finally {
-      printed.mockRestore();
-    }
+      try {
+        expect(() => app.synth()).toThrow(rule);
+      } finally {
+        printed.mockRestore();
+      }
 
-    expect(awsSolutionsFindings(app.outdir)).toEqual([
-      "AwsSolutions-S1: WarehouseStack/NonCompliantBucket/Resource",
-    ]);
+      expect(awsSolutionsFindings(app.outdir)).toEqual(findings);
+    };
+
+    test("a bucket without server access logs", () =>
+      failsWith(
+        (factory) => {
+          new s3.Bucket(factory.warehouse, "NonCompliantBucket", {
+            enforceSSL: true,
+          });
+        },
+        "AwsSolutions-S1",
+        ["AwsSolutions-S1: WarehouseStack/NonCompliantBucket/Resource"]
+      ));
+
+    // Rotation is off on the repository key on purpose, and only on that key.
+    test("a key without rotation next to the repository key", () =>
+      failsWith(
+        (factory) => {
+          new kms.Key(factory.warehouse, "NonCompliantKey");
+        },
+        "AwsSolutions-KMS5",
+        ["AwsSolutions-KMS5: WarehouseStack/NonCompliantKey/Resource"]
+      ));
   });
 
   test("creates only the warehouse without images and features", () => {
