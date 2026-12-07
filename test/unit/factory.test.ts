@@ -5,6 +5,8 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
+import { rules } from "cdk-nag";
+import { BuildProject } from "../../lib/constructs/build-project";
 import { buildFactory, DevcontainerFactory } from "../../lib/factory";
 
 // The part of validation-report.json that the tests read. CDK writes the report
@@ -143,6 +145,97 @@ describe("buildFactory", () => {
       // next test shows that it runs.
       expect(awsSolutionsFindings(directory)).toEqual([]);
     });
+
+    // AwsSolutions-IAM5 is acknowledged on the build role and the pipeline role
+    // of every pipeline stack, so a wildcard that someone adds to one of them
+    // does not fail synthesis. These are the findings that cdk-nag reports for
+    // the two roles without that acknowledgment, as they were reviewed. A new
+    // one fails here: review it, and say in the acknowledgment why it is needed.
+    describe("wildcard permissions of the pipeline roles", () => {
+      const pipelineStacks = () => [
+        ...factory.imagePipelines,
+        ...factory.featurePipelines,
+      ];
+
+      // The findings of cdk-nag's own rule for the default policy of a role.
+      const wildcardFindings = (stack: cdk.Stack, roleId: string) => {
+        const role = stack.node.findChild(roleId) as iam.Role;
+        const policy = role.node.findChild("DefaultPolicy").node
+          .defaultChild as cdk.CfnResource;
+        const result = rules.iam.IAMNoWildcardPermissions(policy);
+        return Array.isArray(result) ? [...result].sort() : [];
+      };
+
+      // The default actions of the CDK grants on the buckets and the artifact key.
+      const grantActions = [
+        "Action::kms:GenerateDataKey*",
+        "Action::kms:ReEncrypt*",
+        "Action::s3:GetBucket*",
+        "Action::s3:GetObject*",
+        "Action::s3:List*",
+      ];
+      // The objects of the artifact bucket, as the pipeline stacks import them:
+      // the name of the export of its ARN, taken from the warehouse stack.
+      const artifactObjects = () => {
+        const [output] = Object.values(
+          Template.fromStack(factory.warehouse).findOutputs("*", {
+            Value: {
+              "Fn::GetAtt": [
+                Match.stringLikeRegexp("^ArtifactBucket[0-9A-F]{8}$"),
+                "Arn",
+              ],
+            },
+          })
+        );
+        return `Resource::${output.Export.Name}/*`;
+      };
+
+      // CodeBuild adds a log group and a report group pattern for each project.
+      const projectPatterns = (stack: cdk.Stack) =>
+        stack.node.children
+          .filter((child) => child instanceof BuildProject)
+          .flatMap((child) => {
+            const project = child.node.findChild("Project").node
+              .defaultChild as cdk.CfnResource;
+            const name = stack.getLogicalId(project);
+            return [
+              `Resource::arn:<AWS::Partition>:codebuild:<AWS::Region>:<AWS::AccountId>:report-group/<${name}>-*`,
+              `Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws/codebuild/<${name}>:*`,
+            ];
+          });
+
+      test("the build role has the reviewed wildcards", () => {
+        expect(pipelineStacks()).toHaveLength(4);
+        pipelineStacks().forEach((stack) =>
+          expect(wildcardFindings(stack, "BuildRole")).toEqual(
+            [
+              ...grantActions,
+              // ecr:GetAuthorizationToken only works on all resources.
+              "Resource::*",
+              artifactObjects(),
+              // Written by hand: pull access to the other images and features.
+              `Resource::arn:<AWS::Partition>:ecr:<AWS::Region>:<AWS::AccountId>:repository/${namespace}/*`,
+              // CodeBuild reads the buildspec asset from the CDK assets bucket.
+              `Resource::arn:<AWS::Partition>:s3:::cdk-${cdk.DefaultStackSynthesizer.DEFAULT_QUALIFIER}-assets-<AWS::AccountId>-<AWS::Region>/*`,
+              ...projectPatterns(stack),
+            ].sort()
+          )
+        );
+      });
+
+      test("the pipeline role has the reviewed wildcards", () => {
+        pipelineStacks().forEach((stack) =>
+          expect(wildcardFindings(stack, "PipelineRole")).toEqual(
+            [
+              ...grantActions,
+              "Action::s3:Abort*",
+              "Action::s3:DeleteObject*",
+              artifactObjects(),
+            ].sort()
+          )
+        );
+      });
+    });
   });
 
   describe("fails synthesis on a cdk-nag finding that is not acknowledged", () => {
@@ -165,7 +258,9 @@ describe("buildFactory", () => {
         printed.mockRestore();
       }
 
-      expect(awsSolutionsFindings(app.outdir)).toEqual(findings);
+      expect(awsSolutionsFindings(app.outdir).sort()).toEqual(
+        [...findings].sort()
+      );
     };
 
     test("a bucket without server access logs", () =>
@@ -206,6 +301,32 @@ describe("buildFactory", () => {
         "AwsSolutions-IAM4",
         [
           "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/AmazonS3ReadOnlyAccess]: WarehouseStack/NonCompliantRole/Resource",
+        ]
+      ));
+
+    // The wildcards of the two roles of a pipeline stack are acknowledged, those
+    // of anything else in the stack are not.
+    test("a role with wildcard permissions in a pipeline stack", () =>
+      failsWith(
+        (factory) => {
+          new iam.Role(factory.imagePipelines[0], "NonCompliantRole", {
+            assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+            inlinePolicies: {
+              wildcard: new iam.PolicyDocument({
+                statements: [
+                  new iam.PolicyStatement({
+                    actions: ["s3:*"],
+                    resources: ["*"],
+                  }),
+                ],
+              }),
+            },
+          });
+        },
+        "AwsSolutions-IAM5",
+        [
+          "AwsSolutions-IAM5[Action::s3:*]: Image-base-PipelineStack/NonCompliantRole/Resource",
+          "AwsSolutions-IAM5[Resource::*]: Image-base-PipelineStack/NonCompliantRole/Resource",
         ]
       ));
   });
