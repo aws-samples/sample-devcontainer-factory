@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as cdk from "aws-cdk-lib";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
@@ -186,6 +187,26 @@ describe("buildFactory", () => {
         },
         "AwsSolutions-KMS5",
         ["AwsSolutions-KMS5: WarehouseStack/NonCompliantKey/Resource"]
+      ));
+
+    // One managed policy is acknowledged in the warehouse stack, for the function
+    // that CDK adds to configure the bucket notifications, not every one.
+    test("another managed policy in the warehouse stack", () =>
+      failsWith(
+        (factory) => {
+          new iam.Role(factory.warehouse, "NonCompliantRole", {
+            assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+            managedPolicies: [
+              iam.ManagedPolicy.fromAwsManagedPolicyName(
+                "AmazonS3ReadOnlyAccess"
+              ),
+            ],
+          });
+        },
+        "AwsSolutions-IAM4",
+        [
+          "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/AmazonS3ReadOnlyAccess]: WarehouseStack/NonCompliantRole/Resource",
+        ]
       ));
   });
 
