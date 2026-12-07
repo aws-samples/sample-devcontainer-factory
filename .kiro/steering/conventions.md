@@ -85,9 +85,12 @@ npm audit --omit=dev --audit-level=high
   IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit
   actions and resources. Set removal policies and log retention explicitly.
-- A cdk-nag acknowledgment (`Validations.of(...).acknowledge`) gets a specific reason and
-  the narrowest scope. Synthesis fails on any finding that no acknowledgment covers, and
-  a test shows that it does.
+- A cdk-nag acknowledgment (`Validations.of(...).acknowledge`) goes next to the code that
+  causes the finding, on the narrowest construct, with a specific reason. Name the finding
+  (`RuleId[finding]`) when its id is the same in every environment. When it is not, for
+  example because it carries an account, a bootstrap qualifier or a namespace, acknowledge
+  the rule on the role and pin the reviewed findings in a test. Synthesis fails on any
+  finding that no acknowledgment covers, and a test shows that it does.
 - Every infrastructure change gets a Jest test (`Template.fromStack`).
 
 ## Dev container inputs
