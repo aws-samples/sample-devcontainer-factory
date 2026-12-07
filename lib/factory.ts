@@ -71,16 +71,6 @@ export function buildFactory(
   const warehouseStack = new WarehouseStack(app, "WarehouseStack", {
     namespace,
   });
-  // The function that S3 bucket notifications create uses the AWS managed
-  // policy AWSLambdaBasicExecutionRole. Acknowledged on its role only.
-  const notificationsHandler = warehouseStack.node.findChild(
-    "BucketNotificationsHandler050a0587b7544547bf325f094a3db834"
-  );
-  cdk.Validations.of(notificationsHandler.node.findChild("Role")).acknowledge({
-    id: "AwsSolutions-IAM4",
-    reason: "CDK custom resource.",
-  });
-
   cdk.Tags.of(warehouseStack).add(
     "cost-allocation:ApplicationId",
     `${namespace}/warehouse`

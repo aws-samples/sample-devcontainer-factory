@@ -47,6 +47,17 @@ export class WarehouseStack extends cdk.Stack {
     this.sourceBucket = this.createBucket("SourceBucket", { expiration });
     this.artifactBucket = this.createBucket("ArtifactBucket", { expiration });
 
+    // The buckets send their events to EventBridge, and CDK adds one function
+    // that configures this for both of them, with an AWS managed policy on its
+    // role. CDK owns that function, so this code does not look for it. The
+    // finding is acknowledged for the stack, for that one policy: any other
+    // managed policy still fails.
+    cdk.Validations.of(this).acknowledge({
+      id: "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]",
+      reason:
+        "CDK creates one function to configure the bucket notifications and gives its role AWSLambdaBasicExecutionRole, which only allows writing logs. This stack has no other function. Replacing the role would mean owning the role of a function that CDK manages.",
+    });
+
     new cdk.CfnOutput(this, "SourceBucketName", {
       value: this.sourceBucket.bucketName,
       description: "Used to store the devcontainer source files (.zip)",
