@@ -1,13 +1,17 @@
 import * as cdk from "aws-cdk-lib";
 import { Template, Match } from "aws-cdk-lib/assertions";
-import { WarehouseStack } from "../../lib/warehouse-stack";
+import { WarehouseStack, WarehouseStackProps } from "../../lib/warehouse-stack";
 
 describe("WarehouseStack", () => {
-  const createTestStack = (namespace = "devcontainers/test-container") => {
+  const createTestStack = (
+    namespace = "devcontainers/test-container",
+    props: Partial<WarehouseStackProps> = {}
+  ) => {
     const app = new cdk.App();
 
     return new WarehouseStack(app, "TestWarehouseStack", {
       namespace,
+      ...props,
     });
   };
 
@@ -51,27 +55,51 @@ describe("WarehouseStack", () => {
     });
   });
 
-  test("does not log the requests of the buckets", () => {
-    const template = Template.fromStack(createTestStack());
-
-    template.resourcePropertiesCountIs(
-      "AWS::S3::Bucket",
-      { LoggingConfiguration: Match.anyValue() },
-      0
-    );
-    template.resourcePropertiesCountIs(
-      "AWS::S3::BucketPolicy",
-      {
-        PolicyDocument: {
-          Statement: Match.arrayWith([
-            Match.objectLike({
-              Principal: { Service: "logging.s3.amazonaws.com" },
-            }),
-          ]),
+  describe("access logs", () => {
+    const loggingServiceStatement = Match.objectLike({
+      Principal: { Service: "logging.s3.amazonaws.com" },
+    });
+    const noLoggingServiceStatement = (template: Template) =>
+      template.resourcePropertiesCountIs(
+        "AWS::S3::BucketPolicy",
+        {
+          PolicyDocument: {
+            Statement: Match.arrayWith([loggingServiceStatement]),
+          },
         },
-      },
-      0
-    );
+        0
+      );
+
+    test.each([
+      ["no bucket is named", {}],
+      ["the name is empty", { accessLogsBucketName: "" }],
+    ])("does not log the requests of the buckets when %s", (_, props) => {
+      const template = Template.fromStack(createTestStack(undefined, props));
+
+      template.resourcePropertiesCountIs(
+        "AWS::S3::Bucket",
+        { LoggingConfiguration: Match.anyValue() },
+        0
+      );
+      noLoggingServiceStatement(template);
+    });
+
+    test("logs the requests of the buckets to the bucket that is named", () => {
+      const template = Template.fromStack(
+        createTestStack(undefined, { accessLogsBucketName: "my-access-logs" })
+      );
+
+      ["source", "artifact"].forEach((name) =>
+        template.hasResourceProperties("AWS::S3::Bucket", {
+          LoggingConfiguration: {
+            DestinationBucketName: "my-access-logs",
+            LogFilePrefix: `devcontainers/test-container/${name}/`,
+          },
+        })
+      );
+      template.resourceCountIs("AWS::S3::Bucket", 2);
+      noLoggingServiceStatement(template);
+    });
   });
 
   test("outputs required resources", () => {

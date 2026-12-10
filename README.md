@@ -17,7 +17,7 @@ The warehouse stack provides persistent infrastructure and helper functions:
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
 - **ECR Repositories**: Container registries for images and features with image scanning and lifecycle policies
 
-The source and artifact buckets do not log their requests. A bucket that logs into itself causes an infinite loop of logs, and this sample creates no bucket for the logs.
+The source and artifact buckets do not log their requests unless you name a bucket for the logs, see [Access logs](#access-logs).
 
 ### Pipeline Stacks (Stateless)
 
@@ -53,6 +53,33 @@ npx cdk deploy --context namespace=devcontainers --context images=python,node --
 # Deploy warehouse and feature pipeline
 npx cdk deploy --context namespace=devcontainers --context features=amazon-q-cli --all
 ```
+
+## Access logs
+
+The source and artifact buckets do not log their requests. A bucket that logs into itself causes an infinite loop of logs, and this sample creates no bucket for the logs. To turn server access logging on, name an existing bucket in the same account and Region:
+
+```bash
+npx cdk deploy --context namespace=devcontainers --context images=python --context accessLogsBucketName=my-access-logs --all
+```
+
+The logs go under `{namespace}/source/` and `{namespace}/artifact/` in that bucket. The bucket must:
+
+- use SSE-S3 encryption, because S3 does not deliver logs to a bucket with a KMS key
+- have no Object Lock default retention
+- allow the S3 logging service to write to it. CDK cannot change the policy of a bucket that it did not create, so add a statement like this one, and narrow it with `aws:SourceArn` once the bucket names are known:
+
+```json
+{
+  "Sid": "S3ServerAccessLogs",
+  "Effect": "Allow",
+  "Principal": { "Service": "logging.s3.amazonaws.com" },
+  "Action": "s3:PutObject",
+  "Resource": "arn:aws:s3:::my-access-logs/devcontainers/*",
+  "Condition": { "StringEquals": { "aws:SourceAccount": "111122223333" } }
+}
+```
+
+Delivery is best effort and can take a few hours, so check that log objects arrive after the first deployment.
 
 ## Operation
 
