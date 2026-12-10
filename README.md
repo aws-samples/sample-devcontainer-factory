@@ -12,8 +12,8 @@ The application consists of two main components:
 
 The warehouse stack provides persistent infrastructure and helper functions:
 
-- **Source Bucket**: S3 bucket with EventBridge notifications enabled for storing devcontainer configurations (.zip files)
-- **Artifact Bucket**: S3 bucket for CodePipeline artifacts with 7-day lifecycle policy
+- **Source Bucket**: S3 bucket with EventBridge notifications enabled for storing devcontainer configurations (.zip files). The newest upload stays, and a version that a new upload replaced is deleted after 7 days
+- **Artifact Bucket**: S3 bucket for CodePipeline artifacts, which are deleted after 7 days
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
 - **ECR Repositories**: Container registries for images and features with image scanning and lifecycle policies
 
