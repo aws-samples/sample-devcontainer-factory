@@ -199,14 +199,32 @@ describe("WarehouseStack", () => {
       });
     });
 
-    test("creates feature repository that keeps every version", () => {
+    test("creates feature repository that expires only untagged images", () => {
       const stack = createTestStack();
       stack.createFeatureRepository("TestRepo", "test-repo");
 
       const template = Template.fromStack(stack);
       template.hasResourceProperties("AWS::ECR::Repository", {
         ...repositoryProperties,
-        LifecyclePolicy: Match.absent(),
+        LifecyclePolicy: {
+          LifecyclePolicyText: Match.serializedJson(
+            Match.objectEquals({
+              rules: [
+                {
+                  rulePriority: 1,
+                  description: "Expire untagged images",
+                  selection: {
+                    tagStatus: "untagged",
+                    countType: "sinceImagePushed",
+                    countNumber: 30,
+                    countUnit: "days",
+                  },
+                  action: { type: "expire" },
+                },
+              ],
+            })
+          ),
+        },
       });
     });
 

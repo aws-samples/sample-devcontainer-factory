@@ -185,6 +185,13 @@ export class WarehouseStack extends cdk.Stack {
   public createFeatureRepository(id: string, repositoryName: string) {
     return this.createRepository(id, repositoryName, {
       imageTagMutability: ecr.TagMutability.MUTABLE,
+      lifecycleRules: [
+        {
+          description: "Expire untagged images",
+          tagStatus: ecr.TagStatus.UNTAGGED,
+          maxImageAge: cdk.Duration.days(30),
+        },
+      ],
     });
   }
 
