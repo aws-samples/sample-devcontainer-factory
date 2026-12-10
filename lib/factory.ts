@@ -31,6 +31,15 @@ export interface DevcontainerFactoryProps {
    * @default - No features.
    */
   readonly features?: string[];
+
+  /**
+   * Name of an existing S3 bucket that receives the server access logs of the
+   * source and artifact buckets. See `WarehouseStackProps.accessLogsBucketName`
+   * for what the bucket must allow.
+   *
+   * @default - The buckets do not log their requests.
+   */
+  readonly accessLogsBucketName?: string;
 }
 
 export interface DevcontainerFactory {
@@ -59,7 +68,7 @@ export function buildFactory(
   app: cdk.App,
   props: DevcontainerFactoryProps
 ): DevcontainerFactory {
-  const { namespace, images = [], features = [] } = props;
+  const { namespace, images = [], features = [], accessLogsBucketName } = props;
 
   cdk.Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
 
@@ -70,6 +79,7 @@ export function buildFactory(
    */
   const warehouseStack = new WarehouseStack(app, "WarehouseStack", {
     namespace,
+    accessLogsBucketName,
   });
   cdk.Tags.of(warehouseStack).add(
     "cost-allocation:ApplicationId",

@@ -331,6 +331,30 @@ describe("buildFactory", () => {
       ));
   });
 
+  test("logs the requests of the buckets to the bucket that is named", () => {
+    const app = new cdk.App();
+    const factory = buildFactory(app, {
+      namespace,
+      images: ["base"],
+      accessLogsBucketName: "my-access-logs",
+    });
+
+    const { directory } = app.synth();
+
+    expect(awsSolutionsFindings(directory)).toEqual([]);
+    ["source", "artifact"].forEach((name) =>
+      Template.fromStack(factory.warehouse).hasResourceProperties(
+        "AWS::S3::Bucket",
+        {
+          LoggingConfiguration: {
+            DestinationBucketName: "my-access-logs",
+            LogFilePrefix: `${namespace}/${name}/`,
+          },
+        }
+      )
+    );
+  });
+
   test("creates only the warehouse without images and features", () => {
     const app = new cdk.App();
     const factory = buildFactory(app, { namespace });

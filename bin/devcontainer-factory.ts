@@ -29,4 +29,5 @@ buildFactory(app, {
   namespace: app.node.tryGetContext("namespace"),
   images: parseList(app.node.tryGetContext("images")),
   features: parseList(app.node.tryGetContext("features")),
+  accessLogsBucketName: app.node.tryGetContext("accessLogsBucketName"),
 });

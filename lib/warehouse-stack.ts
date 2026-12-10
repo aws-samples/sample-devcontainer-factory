@@ -25,6 +25,15 @@ export interface WarehouseStackProps extends cdk.StackProps {
    * @default - 7 days
    */
   readonly expiration?: cdk.Duration;
+
+  /**
+   * Existing S3 bucket that receives the server access logs of the
+   * source and artifact buckets, under `<namespace>/source/` and
+   * `<namespace>/artifact/`.
+   *
+   * @default - The buckets do not log their requests.
+   */
+  readonly accessLogsBucketName?: string;
 }
 
 export class WarehouseStack extends cdk.Stack {
@@ -42,10 +51,26 @@ export class WarehouseStack extends cdk.Stack {
     if (!props.namespace) throw new Error("Namespace property is required");
     this.namespace = props.namespace;
 
+    const accessLogsBucket = props.accessLogsBucketName
+      ? s3.Bucket.fromBucketName(
+          this,
+          "AccessLogsBucket",
+          props.accessLogsBucketName
+        )
+      : undefined;
+
     // Create shared buckets for the pipeline(s)
     const { expiration = cdk.Duration.days(7) } = props;
-    this.sourceBucket = this.createBucket("SourceBucket", { expiration });
-    this.artifactBucket = this.createBucket("ArtifactBucket", { expiration });
+    this.sourceBucket = this.createBucket("SourceBucket", {
+      expiration,
+      accessLogsBucket,
+      accessLogsPrefix: `${this.namespace}/source/`,
+    });
+    this.artifactBucket = this.createBucket("ArtifactBucket", {
+      expiration,
+      accessLogsBucket,
+      accessLogsPrefix: `${this.namespace}/artifact/`,
+    });
 
     // The buckets send their events to EventBridge, and CDK adds one function
     // that configures this for both of them, with an AWS managed policy on its
@@ -79,14 +104,19 @@ export class WarehouseStack extends cdk.Stack {
     id: string,
     options: {
       expiration: cdk.Duration;
+      accessLogsBucket?: s3.IBucket;
+      accessLogsPrefix: string;
     }
   ) {
+    const { accessLogsBucket, accessLogsPrefix } = options;
     const bucket = new s3.Bucket(this, id, {
       encryption: s3.BucketEncryption.KMS,
       enforceSSL: true,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       eventBridgeEnabled: true,
       versioned: true,
+      serverAccessLogsBucket: accessLogsBucket,
+      serverAccessLogsPrefix: accessLogsBucket ? accessLogsPrefix : undefined,
       lifecycleRules: [
         {
           id: "DeleteOldFiles",
@@ -95,11 +125,14 @@ export class WarehouseStack extends cdk.Stack {
         },
       ],
     });
-    cdk.Validations.of(bucket).acknowledge({
-      id: "AwsSolutions-S1",
-      reason:
-        "This sample creates no bucket for server access logs, and a bucket that logs into itself causes an infinite loop of logs.",
-    });
+
+    if (!accessLogsBucket) {
+      cdk.Validations.of(bucket).acknowledge({
+        id: "AwsSolutions-S1",
+        reason:
+          "The bucket logs only when the accessLogsBucketName context names a bucket for the logs. This sample creates none, and a bucket that logs into itself causes an infinite loop of logs.",
+      });
+    }
     return bucket;
   }
 
