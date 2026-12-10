@@ -17,6 +17,8 @@ The warehouse stack provides persistent infrastructure and helper functions:
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
 - **ECR Repositories**: Container registries for images and features with image scanning and lifecycle policies
 
+The source and artifact buckets do not log their requests. A bucket that logs into itself causes an infinite loop of logs, and this sample creates no bucket for the logs.
+
 ### Pipeline Stacks (Stateless)
 
 Each devcontainer image or feature gets its own pipeline stack:

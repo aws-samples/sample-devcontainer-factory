@@ -81,13 +81,12 @@ export class WarehouseStack extends cdk.Stack {
       expiration: cdk.Duration;
     }
   ) {
-    return new s3.Bucket(this, id, {
+    const bucket = new s3.Bucket(this, id, {
       encryption: s3.BucketEncryption.KMS,
       enforceSSL: true,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       eventBridgeEnabled: true,
       versioned: true,
-      serverAccessLogsPrefix: "access-logs/",
       lifecycleRules: [
         {
           id: "DeleteOldFiles",
@@ -96,6 +95,12 @@ export class WarehouseStack extends cdk.Stack {
         },
       ],
     });
+    cdk.Validations.of(bucket).acknowledge({
+      id: "AwsSolutions-S1",
+      reason:
+        "This sample creates no bucket for server access logs, and a bucket that logs into itself causes an infinite loop of logs.",
+    });
+    return bucket;
   }
 
   public createRepository(id: string, repositoryName: string) {
