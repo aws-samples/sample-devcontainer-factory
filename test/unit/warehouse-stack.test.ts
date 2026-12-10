@@ -148,6 +148,28 @@ describe("WarehouseStack", () => {
     });
   });
 
+  describe("termination protection", () => {
+    test("is on by default", () => {
+      expect(createTestStack().terminationProtection).toBe(true);
+    });
+
+    test("stays on when the property is undefined", () => {
+      const stack = createTestStack(undefined, {
+        terminationProtection: undefined,
+      });
+
+      expect(stack.terminationProtection).toBe(true);
+    });
+
+    test("can be turned off", () => {
+      const stack = createTestStack(undefined, {
+        terminationProtection: false,
+      });
+
+      expect(stack.terminationProtection).toBe(false);
+    });
+  });
+
   test("outputs required resources", () => {
     const template = Template.fromStack(createTestStack());
     template.hasOutput("SourceBucketName", {});

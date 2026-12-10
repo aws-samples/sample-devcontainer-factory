@@ -27,6 +27,7 @@ const env = {
 // Create the main warehouse stack
 const warehouseStack = new WarehouseStack(app, "WarehouseStack", {
   namespace,
+  terminationProtection: false,
   env,
 });
 

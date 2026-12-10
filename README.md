@@ -19,6 +19,12 @@ The warehouse stack provides persistent infrastructure and helper functions:
 
 The source and artifact buckets do not log their requests unless you name a bucket for the logs, see [Access logs](#access-logs).
 
+The stack has termination protection. To delete it, turn the protection off first:
+
+```bash
+aws cloudformation update-termination-protection --no-enable-termination-protection --stack-name WarehouseStack
+```
+
 ### Pipeline Stacks (Stateless)
 
 Each devcontainer image or feature gets its own pipeline stack:
