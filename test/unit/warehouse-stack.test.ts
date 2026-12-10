@@ -40,18 +40,64 @@ describe("WarehouseStack", () => {
       VersioningConfiguration: {
         Status: "Enabled",
       },
-      LifecycleConfiguration: {
-        Rules: [
-          {
-            ExpirationInDays: 7,
-            Id: "DeleteOldFiles",
-            Status: "Enabled",
-            AbortIncompleteMultipartUpload: {
-              DaysAfterInitiation: 1,
-            },
-          },
-        ],
+    });
+  });
+
+  describe("lifecycle rules", () => {
+    const rulesOf = (template: Template, id: string) => {
+      const [bucket] = Object.entries(template.findResources("AWS::S3::Bucket"))
+        .filter(([logicalId]) =>
+          new RegExp(`^${id}[0-9A-F]{8}$`).test(logicalId)
+        )
+        .map(([, resource]) => resource);
+
+      return bucket.Properties.LifecycleConfiguration.Rules;
+    };
+
+    const sourceRules = (days: number) => [
+      {
+        Id: "DeleteOldVersions",
+        Status: "Enabled",
+        NoncurrentVersionExpiration: { NoncurrentDays: days },
+        ExpiredObjectDeleteMarker: true,
+        AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 },
       },
+    ];
+
+    const artifactRules = (days: number) => [
+      {
+        Id: "DeleteOldFiles",
+        Status: "Enabled",
+        ExpirationInDays: days,
+        AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 },
+      },
+      {
+        Id: "DeleteOldVersions",
+        Status: "Enabled",
+        NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+        ExpiredObjectDeleteMarker: true,
+      },
+    ];
+
+    test("keeps the newest source file and removes the versions it replaced", () => {
+      const template = Template.fromStack(createTestStack());
+
+      expect(rulesOf(template, "SourceBucket")).toEqual(sourceRules(7));
+    });
+
+    test("expires the artifacts and removes their versions and delete markers", () => {
+      const template = Template.fromStack(createTestStack());
+
+      expect(rulesOf(template, "ArtifactBucket")).toEqual(artifactRules(7));
+    });
+
+    test("uses the expiration property for the replaced source versions and the artifacts", () => {
+      const template = Template.fromStack(
+        createTestStack(undefined, { expiration: cdk.Duration.days(3) })
+      );
+
+      expect(rulesOf(template, "SourceBucket")).toEqual(sourceRules(3));
+      expect(rulesOf(template, "ArtifactBucket")).toEqual(artifactRules(3));
     });
   });
 

@@ -20,7 +20,9 @@ export interface WarehouseStackProps extends cdk.StackProps {
   readonly namespace: string;
 
   /**
-   * Expiration period for source and artifact files
+   * How long the artifact bucket keeps a pipeline artifact, and how long the
+   * source bucket keeps a source file after a newer upload replaces it. The
+   * newest source file stays.
    *
    * @default - 7 days
    */
@@ -61,13 +63,39 @@ export class WarehouseStack extends cdk.Stack {
 
     // Create shared buckets for the pipeline(s)
     const { expiration = cdk.Duration.days(7) } = props;
+
+    // The source file stays for as long as it is the newest upload, because
+    // the pipeline builds from it. The versions that a new upload replaced
+    // expire.
     this.sourceBucket = this.createBucket("SourceBucket", {
-      expiration,
+      lifecycleRules: [
+        {
+          id: "DeleteOldVersions",
+          noncurrentVersionExpiration: expiration,
+          expiredObjectDeleteMarker: true,
+          abortIncompleteMultipartUploadAfter: cdk.Duration.days(1),
+        },
+      ],
       accessLogsBucket,
       accessLogsPrefix: `${this.namespace}/source/`,
     });
+
+    // The artifacts of a pipeline expire after `expiration`. A delete marker
+    // cannot share a rule with an expiration, so a second rule removes the
+    // hidden versions after a day, and the markers that are left.
     this.artifactBucket = this.createBucket("ArtifactBucket", {
-      expiration,
+      lifecycleRules: [
+        {
+          id: "DeleteOldFiles",
+          expiration,
+          abortIncompleteMultipartUploadAfter: cdk.Duration.days(1),
+        },
+        {
+          id: "DeleteOldVersions",
+          noncurrentVersionExpiration: cdk.Duration.days(1),
+          expiredObjectDeleteMarker: true,
+        },
+      ],
       accessLogsBucket,
       accessLogsPrefix: `${this.namespace}/artifact/`,
     });
@@ -103,7 +131,7 @@ export class WarehouseStack extends cdk.Stack {
   private createBucket(
     id: string,
     options: {
-      expiration: cdk.Duration;
+      lifecycleRules: s3.LifecycleRule[];
       accessLogsBucket?: s3.IBucket;
       accessLogsPrefix: string;
     }
@@ -117,13 +145,7 @@ export class WarehouseStack extends cdk.Stack {
       versioned: true,
       serverAccessLogsBucket: accessLogsBucket,
       serverAccessLogsPrefix: accessLogsBucket ? accessLogsPrefix : undefined,
-      lifecycleRules: [
-        {
-          id: "DeleteOldFiles",
-          expiration: options.expiration,
-          abortIncompleteMultipartUploadAfter: cdk.Duration.days(1),
-        },
-      ],
+      lifecycleRules: options.lifecycleRules,
     });
 
     if (!accessLogsBucket) {
