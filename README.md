@@ -15,7 +15,7 @@ The warehouse stack provides persistent infrastructure and helper functions:
 - **Source Bucket**: S3 bucket with EventBridge notifications enabled for storing devcontainer configurations (.zip files). The newest upload stays, and a version that a new upload replaced is deleted after 7 days
 - **Artifact Bucket**: S3 bucket for CodePipeline artifacts, which are deleted after 7 days
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
-- **ECR Repositories**: Container registries for images and features with image scanning. Image repositories delete old images with lifecycle policies, and feature repositories keep every published version
+- **ECR Repositories**: Container registries for images and features with image scanning. Image repositories delete old images with lifecycle policies and do not allow a tag to be overwritten, except `latest` and the tags that start with `dev-`. Feature repositories keep every published version
 
 The source and artifact buckets do not log their requests unless you name a bucket for the logs, see [Access logs](#access-logs).
 

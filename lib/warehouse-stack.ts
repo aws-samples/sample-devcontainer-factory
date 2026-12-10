@@ -160,6 +160,11 @@ export class WarehouseStack extends cdk.Stack {
 
   public createImageRepository(id: string, repositoryName: string) {
     return this.createRepository(id, repositoryName, {
+      imageTagMutability: ecr.TagMutability.IMMUTABLE_WITH_EXCLUSION,
+      imageTagMutabilityExclusionFilters: [
+        ecr.ImageTagMutabilityExclusionFilter.wildcard("latest"),
+        ecr.ImageTagMutabilityExclusionFilter.wildcard("dev-*"),
+      ],
       lifecycleRules: [
         { tagPrefixList: ["dev-"], maxImageAge: cdk.Duration.days(30) },
         { maxImageCount: 10 },
@@ -168,13 +173,15 @@ export class WarehouseStack extends cdk.Stack {
   }
 
   public createFeatureRepository(id: string, repositoryName: string) {
-    return this.createRepository(id, repositoryName);
+    return this.createRepository(id, repositoryName, {
+      imageTagMutability: ecr.TagMutability.MUTABLE,
+    });
   }
 
   private createRepository(
     id: string,
     repositoryName: string,
-    props: Partial<ecr.RepositoryProps> = {}
+    props: Partial<ecr.RepositoryProps>
   ) {
     return new ecr.Repository(this, id, {
       repositoryName: `${this.namespace}/${repositoryName}`,

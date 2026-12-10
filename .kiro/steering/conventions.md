@@ -103,3 +103,7 @@ npm audit --omit=dev --audit-level=high
   home directory, and `tar`.
 - Pin tool versions in buildspecs and features, and do not pipe a downloaded script into
   a shell.
+- An image repository rejects a push to a tag that exists, except `latest` and the tags
+  that start with `dev-`. A buildspec pushes an image under one of those, or under a tag
+  that is unique to the build. A feature repository stays mutable, because publishing a
+  version moves the tags of its major and minor version, and `latest`.
