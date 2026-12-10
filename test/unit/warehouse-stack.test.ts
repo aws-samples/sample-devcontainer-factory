@@ -48,10 +48,30 @@ describe("WarehouseStack", () => {
           },
         ],
       },
-      LoggingConfiguration: {
-        LogFilePrefix: "access-logs/",
-      },
     });
+  });
+
+  test("does not log the requests of the buckets", () => {
+    const template = Template.fromStack(createTestStack());
+
+    template.resourcePropertiesCountIs(
+      "AWS::S3::Bucket",
+      { LoggingConfiguration: Match.anyValue() },
+      0
+    );
+    template.resourcePropertiesCountIs(
+      "AWS::S3::BucketPolicy",
+      {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Principal: { Service: "logging.s3.amazonaws.com" },
+            }),
+          ]),
+        },
+      },
+      0
+    );
   });
 
   test("outputs required resources", () => {
