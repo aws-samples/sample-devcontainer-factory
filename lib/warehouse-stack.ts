@@ -36,6 +36,13 @@ export interface WarehouseStackProps extends cdk.StackProps {
    * @default - The buckets do not log their requests.
    */
   readonly accessLogsBucketName?: string;
+
+  /**
+   * Whether to protect the stack from deletion.
+   *
+   * @default true
+   */
+  readonly terminationProtection?: boolean;
 }
 
 export class WarehouseStack extends cdk.Stack {
@@ -48,7 +55,10 @@ export class WarehouseStack extends cdk.Stack {
   readonly repository?: ecr.IRepository;
 
   constructor(scope: Construct, id: string, props: WarehouseStackProps) {
-    super(scope, id, props);
+    super(scope, id, {
+      ...props,
+      terminationProtection: props.terminationProtection ?? true,
+    });
 
     if (!props.namespace) throw new Error("Namespace property is required");
     this.namespace = props.namespace;
