@@ -39,7 +39,7 @@ const imagePipelineStack = new ImagePipelineStack(
     identifier: image,
     sourceBucket: warehouseStack.sourceBucket,
     artifactBucket: warehouseStack.artifactBucket,
-    repository: warehouseStack.createRepository(
+    repository: warehouseStack.createImageRepository(
       `Repository-${image}`,
       `images/${image}`
     ),
@@ -58,7 +58,7 @@ const featurePipelineStack = new FeaturePipelineStack(
     identifier: feature,
     sourceBucket: warehouseStack.sourceBucket,
     artifactBucket: warehouseStack.artifactBucket,
-    repository: warehouseStack.createRepository(
+    repository: warehouseStack.createFeatureRepository(
       `Repository-${feature}`,
       `features/${feature}`
     ),

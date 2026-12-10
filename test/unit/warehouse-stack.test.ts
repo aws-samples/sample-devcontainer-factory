@@ -153,12 +153,8 @@ describe("WarehouseStack", () => {
     template.hasOutput("SourceBucketName", {});
   });
 
-  test("creates repository with correct configuration", () => {
-    const stack = createTestStack();
-    stack.createRepository("TestRepo", "test-repo");
-
-    const template = Template.fromStack(stack);
-    template.hasResourceProperties("AWS::ECR::Repository", {
+  describe("repositories", () => {
+    const repositoryProperties = {
       RepositoryName: "devcontainers/test-container/test-repo",
       ImageScanningConfiguration: {
         ScanOnPush: true,
@@ -166,9 +162,30 @@ describe("WarehouseStack", () => {
       EncryptionConfiguration: {
         EncryptionType: "KMS",
       },
-      LifecyclePolicy: {
-        LifecyclePolicyText: Match.anyValue(),
-      },
+    };
+
+    test("creates image repository with correct configuration", () => {
+      const stack = createTestStack();
+      stack.createImageRepository("TestRepo", "test-repo");
+
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties("AWS::ECR::Repository", {
+        ...repositoryProperties,
+        LifecyclePolicy: {
+          LifecyclePolicyText: Match.anyValue(),
+        },
+      });
+    });
+
+    test("creates feature repository that keeps every version", () => {
+      const stack = createTestStack();
+      stack.createFeatureRepository("TestRepo", "test-repo");
+
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties("AWS::ECR::Repository", {
+        ...repositoryProperties,
+        LifecyclePolicy: Match.absent(),
+      });
     });
   });
 });

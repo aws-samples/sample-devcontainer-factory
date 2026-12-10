@@ -158,15 +158,29 @@ export class WarehouseStack extends cdk.Stack {
     return bucket;
   }
 
-  public createRepository(id: string, repositoryName: string) {
-    return new ecr.Repository(this, id, {
-      repositoryName: `${this.namespace}/${repositoryName}`,
-      encryptionKey: this.repositoryKey,
-      imageScanOnPush: true,
+  public createImageRepository(id: string, repositoryName: string) {
+    return this.createRepository(id, repositoryName, {
       lifecycleRules: [
         { tagPrefixList: ["dev-"], maxImageAge: cdk.Duration.days(30) },
         { maxImageCount: 10 },
       ],
+    });
+  }
+
+  public createFeatureRepository(id: string, repositoryName: string) {
+    return this.createRepository(id, repositoryName);
+  }
+
+  private createRepository(
+    id: string,
+    repositoryName: string,
+    props: Partial<ecr.RepositoryProps> = {}
+  ) {
+    return new ecr.Repository(this, id, {
+      repositoryName: `${this.namespace}/${repositoryName}`,
+      encryptionKey: this.repositoryKey,
+      imageScanOnPush: true,
+      ...props,
     });
   }
 }
