@@ -187,5 +187,36 @@ describe("WarehouseStack", () => {
         LifecyclePolicy: Match.absent(),
       });
     });
+
+    test("makes image tags immutable, except latest and the dev tags", () => {
+      const stack = createTestStack();
+      stack.createImageRepository("TestRepo", "test-repo");
+
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties("AWS::ECR::Repository", {
+        ImageTagMutability: "IMMUTABLE_WITH_EXCLUSION",
+        ImageTagMutabilityExclusionFilters: Match.arrayEquals([
+          {
+            ImageTagMutabilityExclusionFilterType: "WILDCARD",
+            ImageTagMutabilityExclusionFilterValue: "latest",
+          },
+          {
+            ImageTagMutabilityExclusionFilterType: "WILDCARD",
+            ImageTagMutabilityExclusionFilterValue: "dev-*",
+          },
+        ]),
+      });
+    });
+
+    test("keeps feature tags mutable", () => {
+      const stack = createTestStack();
+      stack.createFeatureRepository("TestRepo", "test-repo");
+
+      const template = Template.fromStack(stack);
+      template.hasResourceProperties("AWS::ECR::Repository", {
+        ImageTagMutability: "MUTABLE",
+        ImageTagMutabilityExclusionFilters: Match.absent(),
+      });
+    });
   });
 });
