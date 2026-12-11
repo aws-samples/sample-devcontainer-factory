@@ -33,9 +33,8 @@ export interface DevcontainerFactoryProps {
   readonly features?: string[];
 
   /**
-   * Name of an existing S3 bucket that receives the server access logs of the
-   * source and artifact buckets. See `WarehouseStackProps.accessLogsBucketName`
-   * for what the bucket must allow.
+   * Existing S3 bucket that receives the server access logs of the source and
+   * artifact buckets.
    *
    * @default - The buckets do not log their requests.
    */

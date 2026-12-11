@@ -20,9 +20,7 @@ export interface WarehouseStackProps extends cdk.StackProps {
   readonly namespace: string;
 
   /**
-   * How long the artifact bucket keeps a pipeline artifact, and how long the
-   * source bucket keeps a source file after a newer upload replaces it. The
-   * newest source file stays.
+   * Expiration period for artifacts and replaced source files
    *
    * @default - 7 days
    */
@@ -74,9 +72,7 @@ export class WarehouseStack extends cdk.Stack {
     // Create shared buckets for the pipeline(s)
     const { expiration = cdk.Duration.days(7) } = props;
 
-    // The source file stays for as long as it is the newest upload, because
-    // the pipeline builds from it. The versions that a new upload replaced
-    // expire.
+    // The newest source file stays, the pipeline builds from it
     this.sourceBucket = this.createBucket("SourceBucket", {
       lifecycleRules: [
         {
@@ -90,9 +86,7 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsPrefix: `${this.namespace}/source/`,
     });
 
-    // The artifacts of a pipeline expire after `expiration`. A delete marker
-    // cannot share a rule with an expiration, so a second rule removes the
-    // hidden versions after a day, and the markers that are left.
+    // Two rules: a rule that removes delete markers cannot also expire objects
     this.artifactBucket = this.createBucket("ArtifactBucket", {
       lifecycleRules: [
         {
