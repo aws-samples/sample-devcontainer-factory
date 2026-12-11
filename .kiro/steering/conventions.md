@@ -92,7 +92,8 @@ npm audit --omit=dev --audit-level=high
   example because it carries an account, a bootstrap qualifier or a namespace, acknowledge
   the rule on the role and pin the reviewed findings in a test. Synthesis fails on any
   finding that no acknowledgment covers, and a test shows that it does.
-- Every infrastructure change gets a Jest test (`Template.fromStack`).
+- Tests cover input handling and logic: conditions, loops, derived names and the scope of
+  an acknowledgment. Do not assert a property that the code states literally.
 
 ## Dev container inputs
 
