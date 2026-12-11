@@ -355,22 +355,15 @@ describe("buildFactory", () => {
     );
   });
 
-  test("creates only the warehouse without images and features", () => {
+  test("creates only the warehouse, with the features repository, without images and features", () => {
     const app = new cdk.App();
     const factory = buildFactory(app, { namespace });
 
     expect(factory.imagePipelines).toEqual([]);
     expect(factory.featurePipelines).toEqual([]);
     expect(app.node.children.filter(cdk.Stack.isStack)).toHaveLength(1);
-    expect(repositoryNames(factory.warehouse)).toEqual([]);
-  });
-
-  test("creates the features repository only when there are features", () => {
-    const app = new cdk.App();
-    const factory = buildFactory(app, { namespace, images: ["base"] });
-
     expect(repositoryNames(factory.warehouse)).toEqual([
-      "devcontainers/images/base",
+      "devcontainers/features",
     ]);
   });
 
