@@ -87,36 +87,34 @@ export function buildFactory(
   );
 
   const featurePipelines: FeaturePipelineStack[] = [];
-  if (features.length) {
-    // Features use top-level repo to enable semantic versioning
-    warehouseStack.createFeatureRepository("Repository-Features", "features");
+  // Features use top-level repo to enable semantic versioning
+  warehouseStack.createFeatureRepository("Repository-Features", "features");
 
-    features.forEach((feature) => {
-      const identifier = `features/${feature}`;
-      const pipelineStack = new FeaturePipelineStack(
-        app,
-        `Feature-${feature}-PipelineStack`,
-        {
-          namespace,
-          identifier,
-          sourceBucket: warehouseStack.sourceBucket,
-          artifactBucket: warehouseStack.artifactBucket,
-          repository: warehouseStack.createFeatureRepository(
-            `Repository-${feature}`,
-            identifier
-          ),
-        }
-      );
+  features.forEach((feature) => {
+    const identifier = `features/${feature}`;
+    const pipelineStack = new FeaturePipelineStack(
+      app,
+      `Feature-${feature}-PipelineStack`,
+      {
+        namespace,
+        identifier,
+        sourceBucket: warehouseStack.sourceBucket,
+        artifactBucket: warehouseStack.artifactBucket,
+        repository: warehouseStack.createFeatureRepository(
+          `Repository-${feature}`,
+          identifier
+        ),
+      }
+    );
 
-      pipelineStack.addStackDependency(warehouseStack);
+    pipelineStack.addStackDependency(warehouseStack);
 
-      cdk.Tags.of(pipelineStack).add(
-        "cost-allocation:ApplicationId",
-        `${namespace}/features/${feature}`
-      );
-      featurePipelines.push(pipelineStack);
-    });
-  }
+    cdk.Tags.of(pipelineStack).add(
+      "cost-allocation:ApplicationId",
+      `${namespace}/features/${feature}`
+    );
+    featurePipelines.push(pipelineStack);
+  });
 
   const imagePipelines: ImagePipelineStack[] = [];
   images.forEach((image) => {
