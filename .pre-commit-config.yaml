@@ -15,7 +15,7 @@ repos:
         exclude: \.svg$
       - id: trailing-whitespace
   - repo: https://github.com/semgrep/pre-commit
-    rev: v1.187.0
+    rev: v1.188.0
     hooks:
       - id: semgrep-ci
   - repo: https://github.com/compilerla/conventional-pre-commit
