@@ -69,7 +69,7 @@ export abstract class BasePipelineStack extends cdk.Stack {
 
     const registry = `${this.account}.dkr.ecr.${this.region}.amazonaws.com`;
     const path = `/${namespace}/${identifier}/`;
-    const sourceBucketKey = `${namespace}/${identifier}.zip`;
+    const sourceBucketKey = path.slice(1) + "source.zip"; // No leading "/"
 
     const buildRole = new iam.Role(this, "BuildRole", {
       path,
