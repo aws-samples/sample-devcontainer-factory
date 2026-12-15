@@ -68,7 +68,7 @@ export function buildFactory(
     `${namespace}/warehouse`
   );
 
-  // Features use top-level repo to enable semantic versioning
+  // `devcontainer features publish` pushes the collection metadata here.
   warehouseStack.createFeatureRepository("Repository-Features", "features");
 
   const shared = {
