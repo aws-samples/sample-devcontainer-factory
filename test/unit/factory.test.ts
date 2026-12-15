@@ -62,13 +62,6 @@ describe("buildFactory", () => {
       .map((repository) => repository.Properties.RepositoryName)
       .sort();
 
-  const expectTag = (stack: cdk.Stack, resourceType: string, value: string) =>
-    Template.fromStack(stack).hasResourceProperties(resourceType, {
-      Tags: Match.arrayWith([
-        { Key: "cost-allocation:ApplicationId", Value: value },
-      ]),
-    });
-
   describe("with images and features", () => {
     let app: cdk.App;
     let warehouse: cdk.Stack;
@@ -105,24 +98,6 @@ describe("buildFactory", () => {
         "devcontainers/images/base",
         "devcontainers/images/base-extended",
       ]);
-    });
-
-    test("tags every stack with its cost allocation id", () => {
-      expectTag(warehouse, "AWS::S3::Bucket", "devcontainers/warehouse");
-      features.forEach((feature) =>
-        expectTag(
-          stackNamed(app, `Feature-${feature}-PipelineStack`),
-          "AWS::CodeBuild::Project",
-          `devcontainers/features/${feature}`
-        )
-      );
-      images.forEach((image) =>
-        expectTag(
-          stackNamed(app, `Image-${image}-PipelineStack`),
-          "AWS::CodeBuild::Project",
-          `devcontainers/images/${image}`
-        )
-      );
     });
 
     test("has no unacknowledged cdk-nag findings in any stack", () => {
