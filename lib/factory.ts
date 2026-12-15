@@ -71,16 +71,20 @@ export function buildFactory(
   // Features use top-level repo to enable semantic versioning
   warehouseStack.createFeatureRepository("Repository-Features", "features");
 
+  const shared = {
+    namespace,
+    sourceBucket: warehouseStack.sourceBucket,
+    artifactBucket: warehouseStack.artifactBucket,
+  };
+
   features.forEach((feature) => {
     const identifier = `features/${feature}`;
     const pipelineStack = new FeaturePipelineStack(
       app,
       `Feature-${feature}-PipelineStack`,
       {
-        namespace,
+        ...shared,
         identifier,
-        sourceBucket: warehouseStack.sourceBucket,
-        artifactBucket: warehouseStack.artifactBucket,
         repository: warehouseStack.createFeatureRepository(
           `Repository-${feature}`,
           identifier
@@ -100,10 +104,8 @@ export function buildFactory(
       app,
       `Image-${image}-PipelineStack`,
       {
-        namespace,
+        ...shared,
         identifier,
-        sourceBucket: warehouseStack.sourceBucket,
-        artifactBucket: warehouseStack.artifactBucket,
         repository: warehouseStack.createImageRepository(
           `Repository-${image}`,
           identifier
