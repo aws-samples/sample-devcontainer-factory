@@ -6,23 +6,20 @@
  * features.
  */
 
-import * as cdk from "aws-cdk-lib";
-import * as codebuild from "aws-cdk-lib/aws-codebuild";
 import * as iam from "aws-cdk-lib/aws-iam";
-import { Construct } from "constructs";
 import {
   BasePipelineStack,
   BasePipelineStackProps,
+  PipelineContext,
 } from "./base-pipeline-stack";
 
 export class FeaturePipelineStack extends BasePipelineStack {
-  constructor(scope: Construct, id: string, props: BasePipelineStackProps) {
-    super(scope, id, props);
-  }
-
-  protected configurePipeline() {
+  protected configurePipeline(
+    { buildRole, pipeline, registry, createProject }: PipelineContext,
+    props: BasePipelineStackProps
+  ) {
     // To support semantic versioning, enable write access to parent repo.
-    this.buildRole.addToPolicy(
+    buildRole.addToPolicy(
       new iam.PolicyStatement({
         actions: [
           "ecr:InitiateLayerUpload",
@@ -32,28 +29,27 @@ export class FeaturePipelineStack extends BasePipelineStack {
           "ecr:CompleteLayerUpload",
         ],
         resources: [
-          cdk.Stack.of(this).formatArn({
+          this.formatArn({
             service: "ecr",
-            resource: `repository/${this.namespace}`,
+            resource: `repository/${props.namespace}`,
             resourceName: "features",
           }),
         ],
       })
     );
 
-    const buildProject = this.createBuildProject("BuildProject", {
-      computeType: codebuild.ComputeType.LARGE,
+    const buildProject = createProject("BuildProject", {
       buildSpecPath: "./assets/buildspec/feature.yml",
       description: "Build environment for devcontainer features",
     });
 
-    this.pipeline.addStageActions("Publish", [
+    pipeline.addStageActions("Publish", [
       {
         actionName: "Publish",
         project: buildProject,
         environmentVariables: {
-          AWS_REGISTRY: { value: this.registry },
-          NAMESPACE: { value: `${this.namespace}/features` },
+          AWS_REGISTRY: { value: registry },
+          NAMESPACE: { value: `${props.namespace}/features` },
         },
       },
     ]);
