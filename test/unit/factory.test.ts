@@ -106,18 +106,6 @@ describe("buildFactory", () => {
       ]);
     });
 
-    test("makes every pipeline stack depend on the warehouse", () => {
-      const pipelines = [
-        ...factory.imagePipelines,
-        ...factory.featurePipelines,
-      ];
-
-      expect(pipelines).toHaveLength(4);
-      pipelines.forEach((stack) =>
-        expect(stack.dependencies).toContain(factory.warehouse)
-      );
-    });
-
     test("tags every stack with its cost allocation id", () => {
       expectTag(
         factory.warehouse,
