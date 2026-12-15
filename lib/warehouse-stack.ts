@@ -128,7 +128,7 @@ export class WarehouseStack extends cdk.Stack {
     cdk.Validations.of(this.repositoryKey).acknowledge({
       id: "AwsSolutions-KMS5",
       reason:
-        "Rotation is off on purpose: it adds cost, and this key only encrypts the ECR repositories. Revisit if a governance requirement asks for it.",
+        "Rotation is off on purpose; revisit if regulatory requirement asks for it.",
     });
   }
 
@@ -140,7 +140,7 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsPrefix: string;
     }
   ) {
-    const { accessLogsBucket, accessLogsPrefix } = options;
+    const { accessLogsBucket, accessLogsPrefix, lifecycleRules } = options;
     const bucket = new s3.Bucket(this, id, {
       encryption: s3.BucketEncryption.KMS,
       enforceSSL: true,
@@ -149,7 +149,7 @@ export class WarehouseStack extends cdk.Stack {
       versioned: true,
       serverAccessLogsBucket: accessLogsBucket,
       serverAccessLogsPrefix: accessLogsBucket ? accessLogsPrefix : undefined,
-      lifecycleRules: options.lifecycleRules,
+      lifecycleRules,
     });
 
     if (!accessLogsBucket) {
