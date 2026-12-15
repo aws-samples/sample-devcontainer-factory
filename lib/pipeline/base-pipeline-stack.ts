@@ -78,11 +78,9 @@ export abstract class BasePipelineStack extends cdk.Stack {
     });
 
     sourceBucket.grantRead(buildRole, sourceBucketKey);
-
-    // Allow build role to push to their ECR
     repository.grantPush(buildRole);
 
-    // Allow build role to consume other (base) images and features
+    // Allow role to consume (other) images and features, like a base image.
     buildRole.addToPolicy(
       new iam.PolicyStatement({
         actions: [
@@ -107,7 +105,6 @@ export abstract class BasePipelineStack extends cdk.Stack {
       assumedBy: new iam.ServicePrincipal("codepipeline.amazonaws.com"),
     });
 
-    // Create an s3 event pipeline
     const pipeline = new S3EventPipeline(this, "Pipeline", {
       role: pipelineRole,
       artifactBucket,
@@ -128,7 +125,6 @@ export abstract class BasePipelineStack extends cdk.Stack {
       description,
     });
 
-    // Configure pipeline (implemented by subclasses)
     this.configurePipeline(
       {
         pipeline,
@@ -147,13 +143,12 @@ export abstract class BasePipelineStack extends cdk.Stack {
       props
     );
 
-    // The wildcards of the two roles come from CDK grants and from CodeBuild,
-    // except the pull access to the repositories of the namespace, which is
-    // written above. cdk-nag cannot name the findings here, because their ids
-    // carry the bootstrap qualifier, the namespace and the exports of the
-    // warehouse stack. The unit tests list the findings that were reviewed, so a
-    // new wildcard in a role fails a test. A wildcard anywhere else in the stack
-    // is not acknowledged and fails synthesis.
+    /**
+     * The wildcard findings of the roles have ids that carry the bootstrap
+     * qualifier, the namespace and the exports of the warehouse stack, so
+     * cdk-nag cannot name them. Each role acknowledges the rule instead, and
+     * the unit tests list the reviewed findings: a new wildcard fails a test.
+     */
     cdk.Validations.of(buildRole).acknowledge({
       id: "AwsSolutions-IAM5",
       reason:
@@ -167,9 +162,8 @@ export abstract class BasePipelineStack extends cdk.Stack {
   }
 
   /**
-   * Adds the projects and the stages of the pipeline. The constructor of this
-   * class calls it before the constructor of the subclass has run, so it must
-   * use its parameters and not fields of the subclass.
+   * Adds the build projects and the stages. It runs in the constructor of this
+   * class, where a subclass field is still undefined: use the parameters.
    */
   protected abstract configurePipeline(
     context: PipelineContext,
