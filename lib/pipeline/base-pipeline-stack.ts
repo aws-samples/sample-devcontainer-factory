@@ -68,15 +68,16 @@ export abstract class BasePipelineStack extends cdk.Stack {
       props;
 
     const registry = `${this.account}.dkr.ecr.${this.region}.amazonaws.com`;
+    const path = `/${namespace}/${identifier}/`;
+    const sourceBucketKey = `${namespace}/${identifier}.zip`;
 
     const buildRole = new iam.Role(this, "BuildRole", {
-      path: `/${namespace}/${identifier}/`,
+      path,
       description: "Shared build role for CodeBuild",
       assumedBy: new iam.ServicePrincipal("codebuild.amazonaws.com"),
     });
 
-    const sourceBucketKey = `${namespace}/${identifier}.zip`;
-    sourceBucket.grantRead(buildRole, `${namespace}/${identifier}.zip`);
+    sourceBucket.grantRead(buildRole, sourceBucketKey);
 
     // Allow build role to push to their ECR
     repository.grantPush(buildRole);
@@ -101,7 +102,7 @@ export abstract class BasePipelineStack extends cdk.Stack {
     );
 
     const pipelineRole = new iam.Role(this, "PipelineRole", {
-      path: `/${namespace}/${identifier}/`,
+      path,
       description: "Shared pipeline role for CodePipeline",
       assumedBy: new iam.ServicePrincipal("codepipeline.amazonaws.com"),
     });
@@ -114,15 +115,17 @@ export abstract class BasePipelineStack extends cdk.Stack {
       sourceBucketKey,
     });
 
+    // Publish the pipeline name for use in CI.
+    const { pipelineName } = pipeline.pipeline;
+    const description = `Pipeline for ${identifier}`;
     new cdk.CfnOutput(this, "PipelineNameOutput", {
-      value: pipeline.pipeline.pipelineName,
-      description: `Pipeline for ${identifier}`,
+      value: pipelineName,
+      description,
     });
-
     new ssm.StringParameter(this, "PipelineNameParameter", {
-      parameterName: `/${namespace}/${identifier}/pipeline/name`,
-      stringValue: pipeline.pipeline.pipelineName,
-      description: `Pipeline for ${identifier}`,
+      parameterName: path + "pipeline/name",
+      stringValue: pipelineName,
+      description,
     });
 
     // Configure pipeline (implemented by subclasses)
