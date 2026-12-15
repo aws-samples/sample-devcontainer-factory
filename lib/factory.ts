@@ -106,8 +106,6 @@ export function buildFactory(
       }
     );
 
-    pipelineStack.addStackDependency(warehouseStack);
-
     cdk.Tags.of(pipelineStack).add(
       "cost-allocation:ApplicationId",
       `${namespace}/features/${feature}`
@@ -132,8 +130,6 @@ export function buildFactory(
         ),
       }
     );
-
-    pipelineStack.addStackDependency(warehouseStack);
 
     cdk.Tags.of(pipelineStack).add(
       "cost-allocation:ApplicationId",
