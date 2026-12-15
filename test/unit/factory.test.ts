@@ -7,7 +7,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { rules } from "cdk-nag";
 import { BuildProject } from "../../lib/constructs/build-project";
-import { buildFactory, DevcontainerFactory } from "../../lib/factory";
+import { buildFactory } from "../../lib/factory";
 
 // The part of validation-report.json that the tests read. CDK writes the report
 // into the cloud assembly, with an entry for each validation plugin that has
@@ -40,6 +40,15 @@ const awsSolutionsFindings = (directory: string): string[] => {
     );
 };
 
+// The factory returns nothing, so the tests look the stacks up by id.
+const stackNamed = (app: cdk.App, id: string) =>
+  app.node.findChild(id) as cdk.Stack;
+
+const pipelineStacks = (app: cdk.App) =>
+  app.node.children
+    .filter(cdk.Stack.isStack)
+    .filter((stack) => stack.node.id !== "WarehouseStack");
+
 describe("buildFactory", () => {
   // The same names as the context in cdk.json.
   const namespace = "devcontainers";
@@ -62,14 +71,15 @@ describe("buildFactory", () => {
 
   describe("with images and features", () => {
     let app: cdk.App;
-    let factory: DevcontainerFactory;
+    let warehouse: cdk.Stack;
     let directory: string;
 
     // Synthesize once: the tests below read the same cloud assembly. A cdk-nag
     // finding that is not acknowledged makes synthesis throw, here.
     beforeAll(() => {
       app = new cdk.App();
-      factory = buildFactory(app, { namespace, images, features });
+      buildFactory(app, { namespace, images, features });
+      warehouse = stackNamed(app, "WarehouseStack");
       directory = app.synth().directory;
     });
 
@@ -85,19 +95,10 @@ describe("buildFactory", () => {
         "Image-base-PipelineStack",
         "Image-base-extended-PipelineStack",
       ]);
-      expect(factory.warehouse.node.id).toBe("WarehouseStack");
-      expect(factory.imagePipelines.map((stack) => stack.node.id)).toEqual([
-        "Image-base-PipelineStack",
-        "Image-base-extended-PipelineStack",
-      ]);
-      expect(factory.featurePipelines.map((stack) => stack.node.id)).toEqual([
-        "Feature-aws-cli-PipelineStack",
-        "Feature-kiro-cli-PipelineStack",
-      ]);
     });
 
     test("creates a repository per image and feature in the warehouse", () => {
-      expect(repositoryNames(factory.warehouse)).toEqual([
+      expect(repositoryNames(warehouse)).toEqual([
         "devcontainers/features",
         "devcontainers/features/aws-cli",
         "devcontainers/features/kiro-cli",
@@ -107,23 +108,19 @@ describe("buildFactory", () => {
     });
 
     test("tags every stack with its cost allocation id", () => {
-      expectTag(
-        factory.warehouse,
-        "AWS::S3::Bucket",
-        "devcontainers/warehouse"
-      );
-      factory.featurePipelines.forEach((stack, index) =>
+      expectTag(warehouse, "AWS::S3::Bucket", "devcontainers/warehouse");
+      features.forEach((feature) =>
         expectTag(
-          stack,
+          stackNamed(app, `Feature-${feature}-PipelineStack`),
           "AWS::CodeBuild::Project",
-          `devcontainers/features/${features[index]}`
+          `devcontainers/features/${feature}`
         )
       );
-      factory.imagePipelines.forEach((stack, index) =>
+      images.forEach((image) =>
         expectTag(
-          stack,
+          stackNamed(app, `Image-${image}-PipelineStack`),
           "AWS::CodeBuild::Project",
-          `devcontainers/images/${images[index]}`
+          `devcontainers/images/${image}`
         )
       );
     });
@@ -140,11 +137,6 @@ describe("buildFactory", () => {
     // the two roles without that acknowledgment, as they were reviewed. A new
     // one fails here: review it, and say in the acknowledgment why it is needed.
     describe("wildcard permissions of the pipeline roles", () => {
-      const pipelineStacks = () => [
-        ...factory.imagePipelines,
-        ...factory.featurePipelines,
-      ];
-
       // The findings of cdk-nag's own rule for the default policy of a role.
       const wildcardFindings = (stack: cdk.Stack, roleId: string) => {
         const role = stack.node.findChild(roleId) as iam.Role;
@@ -166,7 +158,7 @@ describe("buildFactory", () => {
       // the name of the export of its ARN, taken from the warehouse stack.
       const artifactObjects = () => {
         const [output] = Object.values(
-          Template.fromStack(factory.warehouse).findOutputs("*", {
+          Template.fromStack(warehouse).findOutputs("*", {
             Value: {
               "Fn::GetAtt": [
                 Match.stringLikeRegexp("^ArtifactBucket[0-9A-F]{8}$"),
@@ -193,8 +185,8 @@ describe("buildFactory", () => {
           });
 
       test("the build role has the reviewed wildcards", () => {
-        expect(pipelineStacks()).toHaveLength(4);
-        pipelineStacks().forEach((stack) =>
+        expect(pipelineStacks(app)).toHaveLength(4);
+        pipelineStacks(app).forEach((stack) =>
           expect(wildcardFindings(stack, "BuildRole")).toEqual(
             [
               ...grantActions,
@@ -212,7 +204,7 @@ describe("buildFactory", () => {
       });
 
       test("the pipeline role has the reviewed wildcards", () => {
-        pipelineStacks().forEach((stack) =>
+        pipelineStacks(app).forEach((stack) =>
           expect(wildcardFindings(stack, "PipelineRole")).toEqual(
             [
               ...grantActions,
@@ -230,13 +222,13 @@ describe("buildFactory", () => {
     // Adds one resource that breaks `rule` and expects exactly `findings`, so an
     // acknowledgment that is wider than it should be shows up as a missing finding.
     const failsWith = (
-      add: (factory: DevcontainerFactory) => void,
+      add: (app: cdk.App) => void,
       rule: string,
       findings: string[]
     ) => {
       const app = new cdk.App();
-      const factory = buildFactory(app, { namespace, images: ["base"] });
-      add(factory);
+      buildFactory(app, { namespace, images: ["base"] });
+      add(app);
       // CDK prints the report of a failed validation with console.error.
       const printed = jest.spyOn(console, "error").mockImplementation(() => {});
 
@@ -253,10 +245,14 @@ describe("buildFactory", () => {
 
     test("a bucket without server access logs", () =>
       failsWith(
-        (factory) => {
-          new s3.Bucket(factory.warehouse, "NonCompliantBucket", {
-            enforceSSL: true,
-          });
+        (app) => {
+          new s3.Bucket(
+            stackNamed(app, "WarehouseStack"),
+            "NonCompliantBucket",
+            {
+              enforceSSL: true,
+            }
+          );
         },
         "AwsSolutions-S1",
         ["AwsSolutions-S1: WarehouseStack/NonCompliantBucket/Resource"]
@@ -265,8 +261,8 @@ describe("buildFactory", () => {
     // Rotation is off on the repository key on purpose, and only on that key.
     test("a key without rotation next to the repository key", () =>
       failsWith(
-        (factory) => {
-          new kms.Key(factory.warehouse, "NonCompliantKey");
+        (app) => {
+          new kms.Key(stackNamed(app, "WarehouseStack"), "NonCompliantKey");
         },
         "AwsSolutions-KMS5",
         ["AwsSolutions-KMS5: WarehouseStack/NonCompliantKey/Resource"]
@@ -276,8 +272,8 @@ describe("buildFactory", () => {
     // that CDK adds to configure the bucket notifications, not every one.
     test("another managed policy in the warehouse stack", () =>
       failsWith(
-        (factory) => {
-          new iam.Role(factory.warehouse, "NonCompliantRole", {
+        (app) => {
+          new iam.Role(stackNamed(app, "WarehouseStack"), "NonCompliantRole", {
             assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
             managedPolicies: [
               iam.ManagedPolicy.fromAwsManagedPolicyName(
@@ -296,20 +292,24 @@ describe("buildFactory", () => {
     // of anything else in the stack are not.
     test("a role with wildcard permissions in a pipeline stack", () =>
       failsWith(
-        (factory) => {
-          new iam.Role(factory.imagePipelines[0], "NonCompliantRole", {
-            assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
-            inlinePolicies: {
-              wildcard: new iam.PolicyDocument({
-                statements: [
-                  new iam.PolicyStatement({
-                    actions: ["s3:*"],
-                    resources: ["*"],
-                  }),
-                ],
-              }),
-            },
-          });
+        (app) => {
+          new iam.Role(
+            stackNamed(app, "Image-base-PipelineStack"),
+            "NonCompliantRole",
+            {
+              assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+              inlinePolicies: {
+                wildcard: new iam.PolicyDocument({
+                  statements: [
+                    new iam.PolicyStatement({
+                      actions: ["s3:*"],
+                      resources: ["*"],
+                    }),
+                  ],
+                }),
+              },
+            }
+          );
         },
         "AwsSolutions-IAM5",
         [
@@ -321,7 +321,7 @@ describe("buildFactory", () => {
 
   test("logs the requests of the buckets to the bucket that is named", () => {
     const app = new cdk.App();
-    const factory = buildFactory(app, {
+    buildFactory(app, {
       namespace,
       images: ["base"],
       accessLogsBucketName: "my-access-logs",
@@ -331,26 +331,23 @@ describe("buildFactory", () => {
 
     expect(awsSolutionsFindings(directory)).toEqual([]);
     ["source", "artifact"].forEach((name) =>
-      Template.fromStack(factory.warehouse).hasResourceProperties(
-        "AWS::S3::Bucket",
-        {
-          LoggingConfiguration: {
-            DestinationBucketName: "my-access-logs",
-            LogFilePrefix: `${namespace}/${name}/`,
-          },
-        }
-      )
+      Template.fromStack(
+        stackNamed(app, "WarehouseStack")
+      ).hasResourceProperties("AWS::S3::Bucket", {
+        LoggingConfiguration: {
+          DestinationBucketName: "my-access-logs",
+          LogFilePrefix: `${namespace}/${name}/`,
+        },
+      })
     );
   });
 
   test("creates only the warehouse, with the features repository, without images and features", () => {
     const app = new cdk.App();
-    const factory = buildFactory(app, { namespace });
+    buildFactory(app, { namespace });
 
-    expect(factory.imagePipelines).toEqual([]);
-    expect(factory.featurePipelines).toEqual([]);
     expect(app.node.children.filter(cdk.Stack.isStack)).toHaveLength(1);
-    expect(repositoryNames(factory.warehouse)).toEqual([
+    expect(repositoryNames(stackNamed(app, "WarehouseStack"))).toEqual([
       "devcontainers/features",
     ]);
   });

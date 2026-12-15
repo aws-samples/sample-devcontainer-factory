@@ -41,23 +41,6 @@ export interface DevcontainerFactoryProps {
   readonly accessLogsBucketName?: string;
 }
 
-export interface DevcontainerFactory {
-  /**
-   * Stack with the stateful resources (buckets, keys and repositories).
-   */
-  readonly warehouse: WarehouseStack;
-
-  /**
-   * One pipeline stack per image, in the order of the images.
-   */
-  readonly imagePipelines: ImagePipelineStack[];
-
-  /**
-   * One pipeline stack per feature, in the order of the features.
-   */
-  readonly featurePipelines: FeaturePipelineStack[];
-}
-
 /**
  * Creates the warehouse stack and a pipeline stack for each image and
  * feature in the app, and validates the app with the cdk-nag AWS Solutions
@@ -66,7 +49,7 @@ export interface DevcontainerFactory {
 export function buildFactory(
   app: cdk.App,
   props: DevcontainerFactoryProps
-): DevcontainerFactory {
+): void {
   const { namespace, images = [], features = [], accessLogsBucketName } = props;
 
   cdk.Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
@@ -85,7 +68,6 @@ export function buildFactory(
     `${namespace}/warehouse`
   );
 
-  const featurePipelines: FeaturePipelineStack[] = [];
   // Features use top-level repo to enable semantic versioning
   warehouseStack.createFeatureRepository("Repository-Features", "features");
 
@@ -110,10 +92,8 @@ export function buildFactory(
       "cost-allocation:ApplicationId",
       `${namespace}/features/${feature}`
     );
-    featurePipelines.push(pipelineStack);
   });
 
-  const imagePipelines: ImagePipelineStack[] = [];
   images.forEach((image) => {
     const identifier = `images/${image}`;
     const pipelineStack = new ImagePipelineStack(
@@ -135,8 +115,5 @@ export function buildFactory(
       "cost-allocation:ApplicationId",
       `${namespace}/images/${image}`
     );
-    imagePipelines.push(pipelineStack);
   });
-
-  return { warehouse: warehouseStack, imagePipelines, featurePipelines };
 }
