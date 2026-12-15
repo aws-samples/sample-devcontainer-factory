@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT-0
  *
  * factory - composes the warehouse and the image and feature pipeline stacks
- * of a devcontainer factory app, with their cdk-nag checks and tags.
+ * of a devcontainer factory app, with their cdk-nag checks.
  */
 
 import * as cdk from "aws-cdk-lib";
@@ -63,10 +63,6 @@ export function buildFactory(
     namespace,
     accessLogsBucketName,
   });
-  cdk.Tags.of(warehouseStack).add(
-    "cost-allocation:ApplicationId",
-    `${namespace}/warehouse`
-  );
 
   // `devcontainer features publish` pushes the collection metadata here.
   warehouseStack.createFeatureRepository("Repository-Features", "features");
@@ -79,43 +75,25 @@ export function buildFactory(
 
   features.forEach((feature) => {
     const identifier = `features/${feature}`;
-    const pipelineStack = new FeaturePipelineStack(
-      app,
-      `Feature-${feature}-PipelineStack`,
-      {
-        ...shared,
-        identifier,
-        repository: warehouseStack.createFeatureRepository(
-          `Repository-${feature}`,
-          identifier
-        ),
-      }
-    );
-
-    cdk.Tags.of(pipelineStack).add(
-      "cost-allocation:ApplicationId",
-      `${namespace}/features/${feature}`
-    );
+    new FeaturePipelineStack(app, `Feature-${feature}-PipelineStack`, {
+      ...shared,
+      identifier,
+      repository: warehouseStack.createFeatureRepository(
+        `Repository-${feature}`,
+        identifier
+      ),
+    });
   });
 
   images.forEach((image) => {
     const identifier = `images/${image}`;
-    const pipelineStack = new ImagePipelineStack(
-      app,
-      `Image-${image}-PipelineStack`,
-      {
-        ...shared,
-        identifier,
-        repository: warehouseStack.createImageRepository(
-          `Repository-${image}`,
-          identifier
-        ),
-      }
-    );
-
-    cdk.Tags.of(pipelineStack).add(
-      "cost-allocation:ApplicationId",
-      `${namespace}/images/${image}`
-    );
+    new ImagePipelineStack(app, `Image-${image}-PipelineStack`, {
+      ...shared,
+      identifier,
+      repository: warehouseStack.createImageRepository(
+        `Repository-${image}`,
+        identifier
+      ),
+    });
   });
 }

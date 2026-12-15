@@ -87,6 +87,16 @@ The logs go under `{namespace}/source/` and `{namespace}/artifact/` in that buck
 
 Delivery is best effort and can take a few hours, so check that log objects arrive after the first deployment.
 
+## Tags
+
+The factory sets no tags. To tag all stacks of the app, add the tags in `bin/devcontainer-factory.ts`, after the call to `buildFactory`:
+
+```ts
+cdk.Tags.of(app).add("owner", "my-team");
+```
+
+A tag shows up in cost reports only after you activate its key in the Billing and Cost Management console.
+
 ## Operation
 
 After deployment, the factory operates automatically:

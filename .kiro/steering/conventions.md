@@ -11,8 +11,8 @@ architecture.
 ## Layout
 
 - `bin/` is the CDK app: it reads context and calls `buildFactory`.
-- `lib/factory.ts` creates the stacks and validates them with cdk-nag, with its
-  acknowledgments and tags. `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
+- `lib/factory.ts` creates the stacks and validates them with cdk-nag.
+  `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
   `lib/pipeline/` has one stateless stack per image or feature, and `lib/constructs/`
   the reusable constructs.
 - `assets/buildspec/` has the CodeBuild buildspecs. They get their parameters only from
