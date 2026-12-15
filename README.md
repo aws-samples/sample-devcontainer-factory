@@ -42,7 +42,7 @@ Each devcontainer image or feature gets its own pipeline stack:
 
 ## How It Works
 
-1. **Upload Configuration**: Place a devcontainer configuration (.zip) into the source S3 bucket at `devcontainers/{identifier}.zip`
+1. **Upload Configuration**: Place a devcontainer configuration (.zip) into the source S3 bucket at `devcontainers/{identifier}/source.zip`
 2. **EventBridge Trigger**: S3 Object Created event triggers EventBridge rule
 3. **Pipeline Execution**: CodePipeline automatically starts with the uploaded configuration
 4. **Build Process**: CodeBuild projects execute buildspecs to build container images or features
@@ -93,7 +93,7 @@ After deployment, the factory operates automatically:
 
 1. Get the source bucket name from CloudFormation outputs
 2. Package your devcontainer configuration as a .zip file
-3. Upload to S3: `aws s3 cp config.zip s3://{bucket-name}/devcontainers/images/{identifier}.zip`
+3. Upload to S3: `aws s3 cp config.zip s3://{bucket-name}/devcontainers/images/{identifier}/source.zip`
 4. Monitor pipeline execution in CodePipeline console
 5. Pull images from ECR: `docker pull {account}.dkr.ecr.{region}.amazonaws.com/devcontainers/images/{name}:latest`
 
