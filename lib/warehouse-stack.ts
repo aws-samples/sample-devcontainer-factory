@@ -165,13 +165,6 @@ export class WarehouseStack extends cdk.Stack {
   public createFeatureRepository(id: string, repositoryName: string) {
     return this.createRepository(id, repositoryName, {
       imageTagMutability: ecr.TagMutability.MUTABLE,
-      lifecycleRules: [
-        {
-          description: "Expire untagged images",
-          tagStatus: ecr.TagStatus.UNTAGGED,
-          maxImageAge: cdk.Duration.days(30),
-        },
-      ],
     });
   }
 
@@ -180,11 +173,17 @@ export class WarehouseStack extends cdk.Stack {
     repositoryName: string,
     props: Partial<ecr.RepositoryProps>
   ) {
-    return new ecr.Repository(this, id, {
+    const repository = new ecr.Repository(this, id, {
       repositoryName: `${this.namespace}/${repositoryName}`,
       encryptionKey: this.repositoryKey,
       imageScanOnPush: true,
       ...props,
     });
+    repository.addLifecycleRule({
+      description: "Expire untagged images",
+      tagStatus: ecr.TagStatus.UNTAGGED,
+      maxImageAge: cdk.Duration.days(7),
+    });
+    return repository;
   }
 }
