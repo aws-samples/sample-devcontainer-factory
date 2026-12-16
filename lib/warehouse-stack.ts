@@ -2,13 +2,12 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: MIT-0
  *
- * warehouse-stack - stateful resources stack for S3, KMS
- * keys, and ECR repository.
+ * warehouse-stack - stateful resources stack for S3, KMS keys and ECR
+ * repositories.
  */
 
 import * as cdk from "aws-cdk-lib";
 import * as ecr from "aws-cdk-lib/aws-ecr";
-import * as iam from "aws-cdk-lib/aws-iam";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
@@ -18,13 +17,6 @@ export interface WarehouseStackProps extends cdk.StackProps {
    * Resource name space (used as path)
    */
   readonly namespace: string;
-
-  /**
-   * Expiration period for artifacts and replaced source files
-   *
-   * @default - 7 days
-   */
-  readonly expiration?: cdk.Duration;
 
   /**
    * Existing S3 bucket that receives the server access logs of the
@@ -44,13 +36,10 @@ export interface WarehouseStackProps extends cdk.StackProps {
 }
 
 export class WarehouseStack extends cdk.Stack {
-  readonly namespace: string;
   readonly sourceBucket: s3.IBucket;
   readonly artifactBucket: s3.IBucket;
-  readonly repositoryKey: kms.IKey;
-  readonly buildRole: iam.IRole;
-  readonly pipelineRole: iam.IRole;
-  readonly repository?: ecr.IRepository;
+  private readonly namespace: string;
+  private readonly repositoryKey: kms.IKey;
 
   constructor(scope: Construct, id: string, props: WarehouseStackProps) {
     super(scope, id, {
@@ -69,8 +58,7 @@ export class WarehouseStack extends cdk.Stack {
         )
       : undefined;
 
-    // Create shared buckets for the pipeline(s)
-    const { expiration = cdk.Duration.days(7) } = props;
+    const expiration = cdk.Duration.days(7);
 
     // The newest source file stays, the pipeline builds from it
     this.sourceBucket = this.createBucket("SourceBucket", {
