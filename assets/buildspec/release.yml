@@ -8,7 +8,7 @@ phases:
 
   build:
     commands:
-      - export VERSION=$(date +%Y%m%d-%H%M%S)
+      - export VERSION=v$(date -u +%Y%m%d-%H%M%S)
       - export SOURCE_MANIFEST="dev-$IMAGE_TAG-manifest"
       - |
         # Release with timestamp

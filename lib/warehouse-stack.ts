@@ -155,9 +155,15 @@ export class WarehouseStack extends cdk.Stack {
         ecr.ImageTagMutabilityExclusionFilter.wildcard("latest"),
         ecr.ImageTagMutabilityExclusionFilter.wildcard("dev-*"),
       ],
+      // A rule cannot expire an image that an earlier rule selects. A released
+      // image keeps its dev- tag, so the releases come first.
       lifecycleRules: [
+        {
+          description: "Keep the newest releases",
+          tagPrefixList: ["v"],
+          maxImageCount: 52,
+        },
         { tagPrefixList: ["dev-"], maxImageAge: cdk.Duration.days(30) },
-        { maxImageCount: 10 },
       ],
     });
   }
