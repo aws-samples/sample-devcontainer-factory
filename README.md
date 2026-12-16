@@ -15,7 +15,7 @@ The warehouse stack provides persistent infrastructure and helper functions:
 - **Source Bucket**: S3 bucket with EventBridge notifications enabled for storing devcontainer configurations (.zip files). The newest upload stays, and a version that a new upload replaced is deleted after 7 days
 - **Artifact Bucket**: S3 bucket for CodePipeline artifacts, which are deleted after 7 days
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
-- **ECR Repositories**: Container registries for images and features with image scanning. Untagged images are deleted after 7 days. Image repositories delete old images with lifecycle policies and do not allow a tag to be overwritten, except `latest` and the tags that start with `dev-`. Feature repositories keep every published version
+- **ECR Repositories**: Container registries for images and features with image scanning. Untagged images are deleted after 7 days. Image repositories keep the newest 52 releases, delete the images of builds that were not released after 30 days, and do not allow a tag to be overwritten, except `latest` and the tags that start with `dev-`. Feature repositories keep every published version
 
 The source and artifact buckets do not log their requests unless you name a bucket for the logs, see [Access logs](#access-logs).
 
@@ -34,7 +34,7 @@ Each devcontainer image or feature gets its own pipeline stack:
 - Build stage: Parallel ARM64 and AMD64 builds using CodeBuild
 - Manifest stage: Creates multi-arch manifest
 - Test stage: Parallel architecture-specific testing
-- Release stage: Tags and publishes images to ECR
+- Release stage: Tags the image with `latest` and a release tag, `v` and the UTC time of the release, for example `v20261216-134146`
 
 **Feature Pipeline** - Devcontainer feature publishing:
 
@@ -105,7 +105,7 @@ After deployment, the factory operates automatically:
 2. Package your devcontainer configuration as a .zip file
 3. Upload to S3: `aws s3 cp config.zip s3://{bucket-name}/devcontainers/images/{identifier}/source.zip`
 4. Monitor pipeline execution in CodePipeline console
-5. Pull images from ECR: `docker pull {account}.dkr.ecr.{region}.amazonaws.com/devcontainers/images/{name}:latest`
+5. Pull images from ECR: `docker pull {account}.dkr.ecr.{region}.amazonaws.com/devcontainers/images/{name}:latest`, or use a release tag such as `v20261216-134146` to stay on one release
 
 ## Security
 
