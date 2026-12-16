@@ -73,6 +73,8 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsBucket,
       accessLogsPrefix: `${this.namespace}/source/`,
     });
+    // An upload sends an event to EventBridge, which starts the pipelines.
+    this.sourceBucket.enableEventBridgeNotification();
 
     // Two rules: a rule that removes delete markers cannot also expire objects
     this.artifactBucket = this.createBucket("ArtifactBucket", {
@@ -92,15 +94,12 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsPrefix: `${this.namespace}/artifact/`,
     });
 
-    // The buckets send their events to EventBridge, and CDK adds one function
-    // that configures this for both of them, with an AWS managed policy on its
-    // role. CDK owns that function, so this code does not look for it. The
-    // finding is acknowledged for the stack, for that one policy: any other
-    // managed policy still fails.
+    // CDK adds the function for the EventBridge notification under the stack,
+    // so an acknowledgment on the source bucket would not cover its role.
     cdk.Validations.of(this).acknowledge({
       id: "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]",
       reason:
-        "CDK creates one function to configure the bucket notifications and gives its role AWSLambdaBasicExecutionRole, which only allows writing logs. This stack has no other function. Replacing the role would mean owning the role of a function that CDK manages.",
+        "CDK creates one function to configure the EventBridge notification of the source bucket and gives its role AWSLambdaBasicExecutionRole, which only allows writing logs. This stack has no other function, and CDK owns this one.",
     });
 
     new cdk.CfnOutput(this, "SourceBucketName", {
@@ -133,7 +132,6 @@ export class WarehouseStack extends cdk.Stack {
       encryption: s3.BucketEncryption.KMS,
       enforceSSL: true,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-      eventBridgeEnabled: true,
       versioned: true,
       serverAccessLogsBucket: accessLogsBucket,
       serverAccessLogsPrefix: accessLogsBucket ? accessLogsPrefix : undefined,
