@@ -2,24 +2,13 @@
   "compilerOptions": {
     "target": "ES2020",
     "module": "commonjs",
-    "lib": ["es2020", "dom"],
-    "declaration": true,
+    "lib": ["es2020"],
     "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": false,
-    "inlineSourceMap": true,
-    "inlineSources": true,
-    "experimentalDecorators": true,
-    "strictPropertyInitialization": false,
-    "typeRoots": ["./node_modules/@types"],
-    "types": ["node", "jest"],
-    "outDir": "dist"
+    "noEmit": true,
+    // Nothing is emitted. A forced emit lands here, not next to the sources.
+    "outDir": "dist",
+    "types": ["node", "jest"]
   },
   "exclude": ["node_modules", "cdk.out", "dist"]
 }

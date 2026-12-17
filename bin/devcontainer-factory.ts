@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: MIT-0
@@ -9,7 +8,6 @@
  *  npx cdk deploy --context images=node,python --context features=aws-cli --all
  */
 
-import "source-map-support/register";
 import * as cdk from "aws-cdk-lib";
 import { buildFactory } from "../lib/factory";
 
