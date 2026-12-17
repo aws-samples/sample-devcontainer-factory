@@ -18,7 +18,8 @@ architecture.
 - `assets/buildspec/` has the CodeBuild buildspecs. They get their parameters only from
   environment variables that the stacks set.
 - `examples/` are inputs for the factory (zipped and uploaded), not part of the app.
-- `test/unit/` has Jest tests that mirror `lib/`, and one that validates the buildspecs.
+- `test/unit/` has the Jest tests: `factory.test.ts` tests through `buildFactory`, and
+  `buildspec.test.ts` validates the buildspecs.
 - `.github/` has the CI workflow and the Dependabot configuration.
 
 ## Checks
