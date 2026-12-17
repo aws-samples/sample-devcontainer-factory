@@ -8,7 +8,8 @@
 
 import * as cdk from "aws-cdk-lib";
 import { AwsSolutionsChecks } from "cdk-nag";
-import { FeaturePipelineStack, ImagePipelineStack } from "./pipeline";
+import { FeaturePipelineStack } from "./pipeline/feature-pipeline-stack";
+import { ImagePipelineStack } from "./pipeline/image-pipeline-stack";
 import { WarehouseStack } from "./warehouse-stack";
 
 export interface DevcontainerFactoryProps {
