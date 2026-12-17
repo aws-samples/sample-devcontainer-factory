@@ -9,17 +9,7 @@
  */
 
 import * as cdk from "aws-cdk-lib";
-import { buildFactory } from "../lib/factory";
-
-/**
- * Split a comma-separated context value into a list of names, without the
- * blanks.
- */
-const parseList = (value?: string): string[] =>
-  (value ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
+import { buildFactory, parseList } from "../lib/factory";
 
 const app = new cdk.App();
 

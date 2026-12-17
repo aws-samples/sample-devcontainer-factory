@@ -43,6 +43,16 @@ export interface DevcontainerFactoryProps {
 }
 
 /**
+ * Split a comma-separated context value into a list of names, without the
+ * blanks.
+ */
+export const parseList = (value?: string): string[] =>
+  (value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
+/**
  * Creates the warehouse stack and a pipeline stack for each image and
  * feature in the app, and validates the app with the cdk-nag AWS Solutions
  * checks. A finding that is not acknowledged fails synthesis.
