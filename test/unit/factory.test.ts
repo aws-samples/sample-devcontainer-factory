@@ -7,7 +7,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { rules } from "cdk-nag";
 import { BuildProject } from "../../lib/constructs/build-project";
-import { buildFactory } from "../../lib/factory";
+import { buildFactory, parseList } from "../../lib/factory";
 
 // The part of validation-report.json that the tests read. CDK writes the report
 // into the cloud assembly, with an entry for each validation plugin that has
@@ -23,16 +23,16 @@ interface ValidationReport {
 }
 
 /**
- * The cdk-nag AWS Solutions findings of a cloud assembly, as
- * "rule: construct path".
+ * The findings of a cloud assembly as "rule: construct path", of every
+ * validation plugin or of the one that is named.
  */
-const awsSolutionsFindings = (directory: string): string[] => {
+const validationFindings = (directory: string, plugin?: string): string[] => {
   const report: ValidationReport = JSON.parse(
     fs.readFileSync(path.join(directory, "validation-report.json"), "utf8")
   );
   return report.pluginReports
-    .filter((plugin) => plugin.pluginName === "AwsSolutions")
-    .flatMap((plugin) => plugin.violations ?? [])
+    .filter((entry) => plugin === undefined || entry.pluginName === plugin)
+    .flatMap((entry) => entry.violations ?? [])
     .flatMap((violation) =>
       violation.violatingConstructs.map(
         (construct) => `${violation.ruleName}: ${construct.constructPath}`
@@ -48,6 +48,19 @@ const pipelineStacks = (app: cdk.App) =>
   app.node.children
     .filter(cdk.Stack.isStack)
     .filter((stack) => stack.node.id !== "WarehouseStack");
+
+describe("parseList", () => {
+  test.each<[string | undefined, string[]]>([
+    [undefined, []],
+    ["", []],
+    [" , ", []],
+    ["base", ["base"]],
+    [" base , python ", ["base", "python"]],
+    ["base,,python,", ["base", "python"]],
+  ])("turns %p into %p", (value, list) => {
+    expect(parseList(value)).toEqual(list);
+  });
+});
 
 describe("buildFactory", () => {
   // The same names as the context in cdk.json.
@@ -100,10 +113,57 @@ describe("buildFactory", () => {
       ]);
     });
 
-    test("has no unacknowledged cdk-nag findings in any stack", () => {
-      // The plugin only appears in the report when it has findings, so the
-      // next test shows that it runs.
-      expect(awsSolutionsFindings(directory)).toEqual([]);
+    test("has no finding of any validation plugin in any stack", () => {
+      // A plugin only appears in the report when it has something to report,
+      // so the tests below that fail synthesis show that cdk-nag runs. A
+      // finding of CloudFormation Validate, such as E3050, does not fail
+      // synthesis: only this test sees it.
+      expect(validationFindings(directory)).toEqual([]);
+    });
+
+    test("starts each pipeline from <namespace>/<identifier>/source.zip", () => {
+      const sourceKeys = (id: string) =>
+        Object.values(
+          Template.fromStack(stackNamed(app, id)).findResources(
+            "AWS::Events::Rule"
+          )
+        ).map((rule) => rule.Properties.EventPattern.detail.object.key);
+
+      expect(sourceKeys("Image-base-PipelineStack")).toEqual([
+        ["devcontainers/images/base/source.zip"],
+      ]);
+      expect(sourceKeys("Feature-aws-cli-PipelineStack")).toEqual([
+        ["devcontainers/features/aws-cli/source.zip"],
+      ]);
+    });
+
+    test("runs the stages of each pipeline in order", () => {
+      const stageNames = (id: string) =>
+        Object.values(
+          Template.fromStack(stackNamed(app, id)).findResources(
+            "AWS::CodePipeline::Pipeline"
+          )
+        ).flatMap((pipeline) =>
+          pipeline.Properties.Stages.map(
+            (stage: { Name: string }) => stage.Name
+          )
+        );
+
+      expect(stageNames("Image-base-PipelineStack")).toEqual([
+        "Source",
+        "Build",
+        "Manifest",
+        "Test",
+        "Release",
+      ]);
+      expect(stageNames("Feature-aws-cli-PipelineStack")).toEqual([
+        "Source",
+        "Publish",
+      ]);
+    });
+
+    test("protects the warehouse stack from deletion", () => {
+      expect(warehouse.terminationProtection).toBe(true);
     });
 
     // AwsSolutions-IAM5 is acknowledged on the build role and the pipeline role
@@ -213,7 +273,7 @@ describe("buildFactory", () => {
         printed.mockRestore();
       }
 
-      expect(awsSolutionsFindings(app.outdir).sort()).toEqual(
+      expect(validationFindings(app.outdir, "AwsSolutions").sort()).toEqual(
         [...findings].sort()
       );
     };
@@ -304,7 +364,7 @@ describe("buildFactory", () => {
 
     const { directory } = app.synth();
 
-    expect(awsSolutionsFindings(directory)).toEqual([]);
+    expect(validationFindings(directory)).toEqual([]);
     ["source", "artifact"].forEach((name) =>
       Template.fromStack(
         stackNamed(app, "WarehouseStack")
@@ -316,6 +376,25 @@ describe("buildFactory", () => {
       })
     );
   });
+
+  test.each<[string, string | undefined]>([
+    ["no bucket is named", undefined],
+    ["the name is empty", ""],
+  ])(
+    "does not log the requests of the buckets when %s",
+    (_, accessLogsBucketName) => {
+      const app = new cdk.App();
+      buildFactory(app, { namespace, accessLogsBucketName });
+
+      Template.fromStack(
+        stackNamed(app, "WarehouseStack")
+      ).resourcePropertiesCountIs(
+        "AWS::S3::Bucket",
+        { LoggingConfiguration: Match.anyValue() },
+        0
+      );
+    }
+  );
 
   test("creates only the warehouse, with the features repository, without images and features", () => {
     const app = new cdk.App();
