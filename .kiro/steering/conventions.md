@@ -92,7 +92,9 @@ npm audit --omit=dev --audit-level=high
   the rule on the role and pin the reviewed findings in a test. Synthesis fails on any
   finding that no acknowledgment covers, and a test shows that it does.
 - Tests cover input handling and logic: conditions, loops, derived names and the scope of
-  an acknowledgment. Do not assert a property that the code states literally.
+  an acknowledgment. Do not assert a property that the code states literally. Test
+  through `buildFactory`, the one function that `bin/` calls, so that a test needs no
+  stack or bucket of its own.
 
 ## Dev container inputs
 
