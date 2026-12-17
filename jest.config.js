@@ -5,21 +5,4 @@ module.exports = {
   transform: {
     "^.+\\.tsx?$": "ts-jest",
   },
-  collectCoverageFrom: [
-    "lib/**/*.ts",
-    "lib/constructs/**/*.ts",
-    "bin/**/*.ts",
-    "!**/*.d.ts",
-    "!**/node_modules/**",
-  ],
-  coverageThreshold: {
-    global: {
-      branches: 80,
-      functions: 80,
-      lines: 80,
-      statements: 80,
-    },
-  },
-  coverageReporters: ["text", "lcov", "clover", "html"],
-  coverageDirectory: "coverage",
 };

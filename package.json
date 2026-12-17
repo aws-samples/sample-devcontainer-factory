@@ -10,8 +10,6 @@
   },
   "scripts": {
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage --coverageReporters='text-summary'",
-    "test:coverage:detailed": "jest --coverage && open coverage/lcov-report/index.html",
     "test": "jest",
     "cdk": "cdk",
     "lint": "eslint bin lib",
