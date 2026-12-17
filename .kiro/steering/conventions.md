@@ -82,8 +82,7 @@ npm audit --omit=dev --audit-level=high
   `bin/` reads CDK context. Validate required props early and throw an `Error` that
   names the prop. Document props with JSDoc, including `@default`.
 - Keep state in `WarehouseStack` and keep pipeline stacks stateless. Stack and construct
-  IDs are part of the contract: renaming a stateful resource replaces it. The warehouse
-  stack has termination protection on, so a stack that a test must delete turns it off.
+  IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit
   actions and resources. Set removal policies and log retention explicitly.
 - A cdk-nag acknowledgment (`Validations.of(...).acknowledge`) goes next to the code that

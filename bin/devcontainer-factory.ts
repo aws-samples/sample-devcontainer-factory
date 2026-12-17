@@ -11,7 +11,7 @@
 
 import "source-map-support/register";
 import * as cdk from "aws-cdk-lib";
-import { buildFactory } from "../lib";
+import { buildFactory } from "../lib/factory";
 
 /**
  * Split a comma-separated context value into a list of names, without the
