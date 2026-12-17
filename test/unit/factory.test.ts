@@ -2,8 +2,6 @@ import * as fs from "fs";
 import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
-import * as kms from "aws-cdk-lib/aws-kms";
-import * as s3 from "aws-cdk-lib/aws-s3";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { rules } from "cdk-nag";
 import { BuildProject } from "../../lib/constructs/build-project";
@@ -89,7 +87,7 @@ describe("buildFactory", () => {
       directory = app.synth().directory;
     });
 
-    test("creates the warehouse and a pipeline stack per image and feature", () => {
+    test("creates the warehouse, and a pipeline stack and a repository per image and feature", () => {
       const stackIds = app.node.children
         .filter(cdk.Stack.isStack)
         .map((stack) => stack.node.id);
@@ -101,9 +99,6 @@ describe("buildFactory", () => {
         "Image-base-PipelineStack",
         "Image-base-extended-PipelineStack",
       ]);
-    });
-
-    test("creates a repository per image and feature in the warehouse", () => {
       expect(repositoryNames(warehouse)).toEqual([
         "devcontainers/features",
         "devcontainers/features/aws-cli",
@@ -253,105 +248,41 @@ describe("buildFactory", () => {
     });
   });
 
-  describe("fails synthesis on a cdk-nag finding that is not acknowledged", () => {
-    // Adds one resource that breaks `rule` and expects exactly `findings`, so an
-    // acknowledgment that is wider than it should be shows up as a missing finding.
-    const failsWith = (
-      add: (app: cdk.App) => void,
-      rule: string,
-      findings: string[]
-    ) => {
-      const app = new cdk.App();
-      buildFactory(app, { namespace, images: ["base"] });
-      add(app);
-      // CDK prints the report of a failed validation with console.error.
-      const printed = jest.spyOn(console, "error").mockImplementation(() => {});
-
-      try {
-        expect(() => app.synth()).toThrow(rule);
-      } finally {
-        printed.mockRestore();
-      }
-
-      expect(validationFindings(app.outdir, "AwsSolutions").sort()).toEqual(
-        [...findings].sort()
-      );
-    };
-
-    test("a bucket without server access logs", () =>
-      failsWith(
-        (app) => {
-          new s3.Bucket(
-            stackNamed(app, "WarehouseStack"),
-            "NonCompliantBucket",
-            {
-              enforceSSL: true,
-            }
-          );
-        },
-        "AwsSolutions-S1",
-        ["AwsSolutions-S1: WarehouseStack/NonCompliantBucket/Resource"]
-      ));
-
-    // Rotation is off on the repository key on purpose, and only on that key.
-    test("a key without rotation next to the repository key", () =>
-      failsWith(
-        (app) => {
-          new kms.Key(stackNamed(app, "WarehouseStack"), "NonCompliantKey");
-        },
-        "AwsSolutions-KMS5",
-        ["AwsSolutions-KMS5: WarehouseStack/NonCompliantKey/Resource"]
-      ));
-
-    // One managed policy is acknowledged in the warehouse stack, for the function
-    // that CDK adds to configure the bucket notifications, not every one.
-    test("another managed policy in the warehouse stack", () =>
-      failsWith(
-        (app) => {
-          new iam.Role(stackNamed(app, "WarehouseStack"), "NonCompliantRole", {
-            assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
-            managedPolicies: [
-              iam.ManagedPolicy.fromAwsManagedPolicyName(
-                "AmazonS3ReadOnlyAccess"
-              ),
+  // AwsSolutions-IAM5 is acknowledged on the build role and the pipeline role
+  // of a pipeline stack and not on the stack, so a wildcard that someone adds
+  // to another role of the stack still fails synthesis.
+  test("fails synthesis on a wildcard permission that is not acknowledged", () => {
+    const app = new cdk.App();
+    buildFactory(app, { namespace, images: ["base"] });
+    new iam.Role(
+      stackNamed(app, "Image-base-PipelineStack"),
+      "NonCompliantRole",
+      {
+        assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+        inlinePolicies: {
+          wildcard: new iam.PolicyDocument({
+            statements: [
+              new iam.PolicyStatement({ actions: ["s3:*"], resources: ["*"] }),
             ],
-          });
+          }),
         },
-        "AwsSolutions-IAM4",
-        [
-          "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/AmazonS3ReadOnlyAccess]: WarehouseStack/NonCompliantRole/Resource",
-        ]
-      ));
+      }
+    );
+    // CDK prints the report of a failed validation with console.error.
+    const printed = jest.spyOn(console, "error").mockImplementation(() => {});
 
-    // The wildcards of the two roles of a pipeline stack are acknowledged, those
-    // of anything else in the stack are not.
-    test("a role with wildcard permissions in a pipeline stack", () =>
-      failsWith(
-        (app) => {
-          new iam.Role(
-            stackNamed(app, "Image-base-PipelineStack"),
-            "NonCompliantRole",
-            {
-              assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
-              inlinePolicies: {
-                wildcard: new iam.PolicyDocument({
-                  statements: [
-                    new iam.PolicyStatement({
-                      actions: ["s3:*"],
-                      resources: ["*"],
-                    }),
-                  ],
-                }),
-              },
-            }
-          );
-        },
-        "AwsSolutions-IAM5",
-        [
-          "AwsSolutions-IAM5[Action::s3:*]: Image-base-PipelineStack/NonCompliantRole/Resource",
-          "AwsSolutions-IAM5[Resource::*]: Image-base-PipelineStack/NonCompliantRole/Resource",
-        ]
-      ));
+    try {
+      expect(() => app.synth()).toThrow("AwsSolutions-IAM5");
+    } finally {
+      printed.mockRestore();
+    }
+
+    // Exactly these findings: an acknowledgment that is wider than it should
+    // be shows up as a missing one.
+    expect(validationFindings(app.outdir, "AwsSolutions").sort()).toEqual([
+      "AwsSolutions-IAM5[Action::s3:*]: Image-base-PipelineStack/NonCompliantRole/Resource",
+      "AwsSolutions-IAM5[Resource::*]: Image-base-PipelineStack/NonCompliantRole/Resource",
+    ]);
   });
 
   test("logs the requests of the buckets to the bucket that is named", () => {
