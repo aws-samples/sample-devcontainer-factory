@@ -52,7 +52,9 @@ npm audit --omit=dev --audit-level=high
 - `tsconfig.json` lists the ambient `@types` packages in `types`, because TypeScript does
   not load them on its own. Add a package there when the code needs its globals.
 - Treat a new warning from synth as a finding. Fix it, or acknowledge a verified false
-  positive next to the code that causes it, with the reason.
+  positive next to the code that causes it, with the reason. One warning is expected:
+  with `accessLogsBucketName` set, CDK cannot add the logging permissions to the
+  imported bucket. The deployer owns that bucket and grants them.
 
 ## Git workflow
 
