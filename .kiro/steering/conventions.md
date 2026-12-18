@@ -80,8 +80,9 @@ npm audit --omit=dev --audit-level=high
   files, which stay verbatim. Match the surrounding code and do not reformat lines you
   did not change. New files in `bin/` and `lib/` start with the MIT-0 license header.
 - Model with constructs, deploy with stacks. Constructs and stacks take props. Only
-  `bin/` reads CDK context. Validate required props early and throw an `Error` that
-  names the prop. Document props with JSDoc, including `@default`.
+  `bin/` reads CDK context. Validate a required prop once, where its value enters the
+  app, and throw an `Error` that names the prop. Document props with JSDoc, including
+  `@default`.
 - Keep state in `WarehouseStack` and keep pipeline stacks stateless. Stack and construct
   IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit

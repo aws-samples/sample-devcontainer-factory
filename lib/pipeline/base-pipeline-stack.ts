@@ -61,9 +61,6 @@ export abstract class BasePipelineStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: BasePipelineStackProps) {
     super(scope, id, props);
 
-    if (!props.namespace) throw new Error("namespace property is required");
-    if (!props.identifier) throw new Error("identifier property is required");
-
     const { artifactBucket, identifier, namespace, sourceBucket, repository } =
       props;
 
