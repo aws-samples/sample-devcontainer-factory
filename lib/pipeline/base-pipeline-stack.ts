@@ -74,7 +74,6 @@ export abstract class BasePipelineStack extends cdk.Stack {
       assumedBy: new iam.ServicePrincipal("codebuild.amazonaws.com"),
     });
 
-    sourceBucket.grantRead(buildRole, sourceBucketKey);
     repository.grantPush(buildRole);
 
     // Allow role to consume (other) images and features, like a base image.
@@ -149,7 +148,7 @@ export abstract class BasePipelineStack extends cdk.Stack {
     cdk.Validations.of(buildRole).acknowledge({
       id: "AwsSolutions-IAM5",
       reason:
-        "CDK and CodeBuild generate these wildcards: the default s3:GetObject*, s3:GetBucket*, s3:List*, kms:ReEncrypt* and kms:GenerateDataKey* actions of the grants on the source, asset and artifact buckets and on the artifact key, the object paths (/*) of the asset and artifact buckets, a log group and a report group pattern for each project, and ecr:GetAuthorizationToken, which only works on all resources. The one hand-written wildcard is the pull access to the repositories of the namespace, which lets a build use the other images and features of the factory.",
+        "CDK and CodeBuild generate these wildcards: the default s3:GetObject*, s3:GetBucket*, s3:List*, kms:ReEncrypt* and kms:GenerateDataKey* actions of the grants on the asset and artifact buckets and on the artifact key, the object paths (/*) of the asset and artifact buckets, a log group and a report group pattern for each project, and ecr:GetAuthorizationToken, which only works on all resources. The one hand-written wildcard is the pull access to the repositories of the namespace, which lets a build use the other images and features of the factory.",
     });
     cdk.Validations.of(pipelineRole).acknowledge({
       id: "AwsSolutions-IAM5",
