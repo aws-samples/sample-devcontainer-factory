@@ -41,12 +41,12 @@ export interface BuildProjectProps {
   computeType?: codebuild.ComputeType;
 
   /**
-   * Path to the buildspec file that defines the build process.
-   * Relative to the project root.
+   * Build specification of the project, for example `BuildSpec.fromAsset()` or
+   * `BuildSpec.fromObject()`.
    *
-   * @default - "./assets/buildspec.yml"
+   * @default - CodeBuild runs the buildspec.yml in the root of the source.
    */
-  buildSpecPath?: string;
+  buildSpec?: codebuild.BuildSpec;
 
   /**
    * Environment variables to pass to the CodeBuild project.
@@ -77,7 +77,7 @@ export class BuildProject extends Construct {
     const {
       buildImage = codebuild.LinuxArmBuildImage.AMAZON_LINUX_2_STANDARD_3_0,
       computeType = codebuild.ComputeType.SMALL,
-      buildSpecPath = "./assets/buildspec/build.yml",
+      buildSpec,
       timeout = cdk.Duration.hours(2),
       description,
       role,
@@ -90,7 +90,7 @@ export class BuildProject extends Construct {
       role,
       encryptionKey,
       timeout,
-      buildSpec: codebuild.BuildSpec.fromAsset(buildSpecPath),
+      buildSpec,
       cache: codebuild.Cache.local(codebuild.LocalCacheMode.DOCKER_LAYER),
       environment: {
         buildImage,
