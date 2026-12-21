@@ -14,12 +14,13 @@ architecture.
 - `lib/factory.ts` creates the stacks and validates them with cdk-nag.
   `lib/warehouse-stack.ts` holds the state (buckets, KMS keys, ECR repositories).
   `lib/pipeline/` has one stateless stack per image or feature, and `lib/constructs/`
-  the reusable constructs.
+  the portable constructs.
 - `assets/buildspec/` has the CodeBuild buildspecs. They get their parameters only from
   environment variables that the stacks set.
 - `examples/` are inputs for the factory (zipped and uploaded), not part of the app.
-- `test/unit/` has the Jest tests: `factory.test.ts` tests through `buildFactory`, and
-  `buildspec.test.ts` validates the buildspecs.
+- `test/unit/` has the Jest tests: `factory.test.ts` tests through `buildFactory`,
+  `buildspec.test.ts` validates the buildspecs, and `constructs/` has one test for each
+  portable construct.
 - `.github/` has the CI workflow and the Dependabot configuration.
 
 ## Checks
@@ -85,6 +86,9 @@ npm audit --omit=dev --audit-level=high
   `bin/` reads CDK context. Validate a required prop once, where its value enters the
   app, and throw an `Error` that names the prop. Document props with JSDoc, including
   `@default`.
+- A construct in `lib/constructs/` is portable, as if it were a package of its own. It
+  imports nothing of the app, a prop is optional when the construct can create the
+  resource, and the caller decides where a file such as a buildspec comes from.
 - Keep state in `WarehouseStack` and keep pipeline stacks stateless. Stack and construct
   IDs are part of the contract: renaming a stateful resource replaces it.
 - Prefer `grant*()` over hand-written policies. A `PolicyStatement` lists explicit
@@ -98,7 +102,8 @@ npm audit --omit=dev --audit-level=high
 - Tests cover input handling and logic: conditions, loops, derived names and the scope of
   an acknowledgment. Do not assert a property that the code states literally. Test
   through `buildFactory`, the one function that `bin/` calls, so that a test needs no
-  stack or bucket of its own.
+  stack or bucket of its own. The portable constructs are the exception: each has a test
+  with only its required props.
 
 ## Dev container inputs
 
