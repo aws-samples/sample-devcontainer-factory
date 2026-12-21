@@ -17,8 +17,6 @@ The warehouse stack provides persistent infrastructure and helper functions:
 - **KMS Keys**: Encryption keys for S3 buckets and ECR repositories
 - **ECR Repositories**: Container registries for images and features with image scanning. Untagged images are deleted after 7 days. Image repositories keep the newest 52 releases, delete the images of builds that were not released after 30 days, and do not allow a tag to be overwritten, except `latest` and the tags that start with `dev-`. Feature repositories keep every published version
 
-The source and artifact buckets do not log their requests unless you name a bucket for the logs, see [Access logs](#access-logs).
-
 The stack has termination protection. To delete it, turn the protection off first:
 
 ```bash
@@ -40,71 +38,30 @@ Each devcontainer image or feature gets its own pipeline stack:
 
 - Publish stage: Builds and publishes features to shared ECR repository with semantic versioning
 
-## How It Works
-
-1. **Upload Configuration**: Place a devcontainer configuration (.zip) into the source S3 bucket at `devcontainers/{identifier}/source.zip`
-2. **EventBridge Trigger**: S3 Object Created event triggers EventBridge rule
-3. **Pipeline Execution**: CodePipeline automatically starts with the uploaded configuration
-4. **Build Process**: CodeBuild projects execute buildspecs to build container images or features
-5. **Push to ECR**: Successfully built artifacts are pushed to their respective ECR repositories
-
 ## Deployment
 
-Deploy the factory and pipeline stacks:
+Install the dependencies once, then deploy the factory and pipeline stacks. The `namespace` is `devcontainers` unless you pass `--context namespace=<name>`:
 
 ```bash
+npm ci
+
 # Deploy warehouse and image pipeline
-npx cdk deploy --context namespace=devcontainers --context images=python,node --all
+npx cdk deploy --context images=python,node --all
 
 # Deploy warehouse and feature pipeline
-npx cdk deploy --context namespace=devcontainers --context features=amazon-q-cli --all
+npx cdk deploy --context features=kiro-cli --all
 ```
 
-## Access logs
-
-The source and artifact buckets do not log their requests. A bucket that logs into itself causes an infinite loop of logs, and this sample creates no bucket for the logs. To turn server access logging on, name an existing bucket in the same account and Region:
-
-```bash
-npx cdk deploy --context namespace=devcontainers --context images=python --context accessLogsBucketName=my-access-logs --all
-```
-
-The logs go under `{namespace}/source/` and `{namespace}/artifact/` in that bucket. The bucket must:
-
-- use SSE-S3 encryption, because S3 does not deliver logs to a bucket with a KMS key
-- have no Object Lock default retention
-- allow the S3 logging service to write to it. CDK cannot change the policy of a bucket that it did not create, so add a statement like this one, and narrow it with `aws:SourceArn` once the bucket names are known:
-
-```json
-{
-  "Sid": "S3ServerAccessLogs",
-  "Effect": "Allow",
-  "Principal": { "Service": "logging.s3.amazonaws.com" },
-  "Action": "s3:PutObject",
-  "Resource": "arn:aws:s3:::my-access-logs/devcontainers/*",
-  "Condition": { "StringEquals": { "aws:SourceAccount": "111122223333" } }
-}
-```
-
-Delivery is best effort and can take a few hours, so check that log objects arrive after the first deployment.
-
-## Tags
-
-The factory sets no tags. To tag all stacks of the app, add the tags in `bin/devcontainer-factory.ts`, after the call to `buildFactory`:
-
-```ts
-cdk.Tags.of(app).add("owner", "my-team");
-```
-
-A tag shows up in cost reports only after you activate its key in the Billing and Cost Management console.
+An image and a feature cannot have the same name. `images=kiro` together with `features=kiro` fails synthesis with `There is already a Construct with name 'Repository-kiro'`.
 
 ## Operation
 
 After deployment, the factory operates automatically:
 
-1. Get the source bucket name from CloudFormation outputs
+1. Get the source bucket name from the `SourceBucketName` output of `WarehouseStack`
 2. Package your devcontainer configuration as a .zip file
-3. Upload to S3: `aws s3 cp config.zip s3://{bucket-name}/devcontainers/images/{identifier}/source.zip`
-4. Monitor pipeline execution in CodePipeline console
+3. Upload to S3: `aws s3 cp config.zip s3://{bucket-name}/devcontainers/images/{name}/source.zip`, or to `devcontainers/features/{name}/source.zip` for a feature. The S3 Object Created event triggers an EventBridge rule, and CodePipeline starts with the uploaded configuration (using the S3 object version id)
+4. Monitor pipeline execution in CodePipeline console. CodeBuild projects execute the buildspecs and push the built image or feature to its ECR repository. An image carries only `dev-` tags until the Release stage has finished
 5. Pull images from ECR: `docker pull {account}.dkr.ecr.{region}.amazonaws.com/devcontainers/images/{name}:latest`, or use a release tag such as `v20261216-134146` to stay on one release
 
 ## Security
