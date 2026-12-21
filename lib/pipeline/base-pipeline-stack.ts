@@ -104,8 +104,8 @@ export abstract class BasePipelineStack extends cdk.Stack {
     const pipeline = new S3EventPipeline(this, "Pipeline", {
       role: pipelineRole,
       artifactBucket,
-      sourceBucket,
-      sourceBucketKey,
+      bucket: sourceBucket,
+      bucketKey: sourceBucketKey,
     });
 
     // Publish the pipeline name for use in CI.

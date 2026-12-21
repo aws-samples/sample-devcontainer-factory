@@ -28,14 +28,14 @@ export interface S3EventPipelineProps {
   /**
    * S3 bucket where the source is stored.
    */
-  readonly sourceBucket: s3.IBucket;
+  readonly bucket: s3.IBucket;
 
-  /*
+  /**
    * The key within the S3 bucket that stores the source code.
    *
    * @default - source.zip
    */
-  readonly sourceBucketKey?: string;
+  readonly bucketKey?: string;
 
   /**
    * Artifact bucket
@@ -49,25 +49,20 @@ export interface S3EventPipelineProps {
  * Construct that creates a CodePipeline triggered by S3 events for building, testing, and releasing a container
  */
 export class S3EventPipeline extends Construct {
-  public readonly sourceOutput: codepipeline.Artifact;
+  public readonly output: codepipeline.Artifact;
   public readonly pipeline: codepipeline.Pipeline;
 
   constructor(scope: Construct, id: string, props: S3EventPipelineProps) {
     super(scope, id);
 
-    const {
-      sourceBucket,
-      sourceBucketKey = "source.zip",
-      role,
-      artifactBucket,
-    } = props;
+    const { bucket, bucketKey = "source.zip", role, artifactBucket } = props;
 
-    const sourceOutput = new codepipeline.Artifact();
+    this.output = new codepipeline.Artifact();
     const sourceAction = new codepipeline_actions.S3SourceAction({
       actionName: "S3Source",
-      bucket: sourceBucket,
-      bucketKey: sourceBucketKey,
-      output: sourceOutput,
+      bucket,
+      bucketKey,
+      output: this.output,
       variablesNamespace: "SourceVariables",
       trigger: codepipeline_actions.S3Trigger.NONE,
     });
@@ -80,7 +75,7 @@ export class S3EventPipeline extends Construct {
       stages: [{ stageName: "Source", actions: [sourceAction] }],
     });
 
-    const { bucketArn, bucketName } = sourceBucket;
+    const { bucketArn, bucketName } = bucket;
     new events.Rule(this, "S3ObjectCreatedRule", {
       eventPattern: {
         source: ["aws.s3"],
@@ -91,15 +86,13 @@ export class S3EventPipeline extends Construct {
             name: [bucketName],
           },
           object: {
-            key: [sourceBucketKey],
+            key: [bucketKey],
           },
         },
       },
       targets: [new targets.CodePipeline(this.pipeline)],
-      description: `Rule for S3 object created events in bucket ${bucketName}/${sourceBucketKey}`,
+      description: `Rule for S3 object created events in bucket ${bucketName}/${bucketKey}`,
     });
-
-    this.sourceOutput = sourceOutput;
   }
 
   public addStageActions(
@@ -120,7 +113,7 @@ export class S3EventPipeline extends Construct {
             actionName,
             project,
             environmentVariables,
-            input: this.sourceOutput,
+            input: this.output,
           })
       ),
     });
