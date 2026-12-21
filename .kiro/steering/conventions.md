@@ -75,6 +75,13 @@ npm audit --omit=dev --audit-level=high
   unstaged changes, so commit it together with the change.
 - Agents: work on a branch, show the diff and the proposed commit messages and wait for
   approval before committing, and do not push unless asked.
+- `CHANGELOG.md` is generated, so do not edit it. `conventional-changelog` lists the
+  features, fixes, performance improvements, reverts and breaking changes since the last
+  release tag and hides the other types. A release is a pull request of its own, titled
+  `chore(release): vX.Y.Z`. Set `version` in `package.json` (the heading comes from it)
+  and run `npm run changelog` once, because every run prepends a section. Before the
+  first tag use `npm run changelog -- --first-release`, which rewrites the file. A
+  maintainer tags `vX.Y.Z` on `main` after the merge; agents do not tag.
 
 ## Code
 
