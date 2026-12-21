@@ -26,7 +26,11 @@ export interface S3EventPipelineProps {
   readonly role?: iam.IRole;
 
   /**
-   * S3 bucket where the source is stored.
+   * S3 bucket where the source is stored. The construct enables the EventBridge
+   * notification of the bucket, which the rule that starts the pipeline needs.
+   * CDK does it with a custom resource in the stack of the bucket. For an
+   * imported bucket the custom resource keeps the notifications that it did not
+   * add.
    */
   readonly bucket: s3.IBucket;
 
@@ -74,6 +78,9 @@ export class S3EventPipeline extends Construct {
       usePipelineRoleForActions: true,
       stages: [{ stageName: "Source", actions: [sourceAction] }],
     });
+
+    // The rule below only fires when the bucket sends its events to EventBridge.
+    bucket.enableEventBridgeNotification();
 
     const { bucketArn, bucketName } = bucket;
     new events.Rule(this, "S3ObjectCreatedRule", {
