@@ -73,8 +73,6 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsBucket,
       accessLogsPrefix: `${this.namespace}/source/`,
     });
-    // An upload sends an event to EventBridge, which starts the pipelines.
-    this.sourceBucket.enableEventBridgeNotification();
 
     // Two rules: a rule that removes delete markers cannot also expire objects
     this.artifactBucket = this.createBucket("ArtifactBucket", {
@@ -94,8 +92,9 @@ export class WarehouseStack extends cdk.Stack {
       accessLogsPrefix: `${this.namespace}/artifact/`,
     });
 
-    // CDK adds the function for the EventBridge notification under the stack,
-    // so an acknowledgment on the source bucket would not cover its role.
+    // A pipeline enables the EventBridge notification of the source bucket,
+    // and CDK adds the function for it under this stack, so an acknowledgment
+    // on the source bucket would not cover its role.
     cdk.Validations.of(this).acknowledge({
       id: "AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]",
       reason:
