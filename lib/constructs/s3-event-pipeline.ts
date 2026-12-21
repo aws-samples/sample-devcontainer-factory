@@ -53,7 +53,7 @@ export interface S3EventPipelineProps {
  * Construct that creates a CodePipeline triggered by S3 events for building, testing, and releasing a container
  */
 export class S3EventPipeline extends Construct {
-  public readonly output: codepipeline.Artifact;
+  private readonly output: codepipeline.Artifact;
   public readonly pipeline: codepipeline.Pipeline;
 
   constructor(scope: Construct, id: string, props: S3EventPipelineProps) {
