@@ -132,7 +132,7 @@ export abstract class BasePipelineStack extends cdk.Stack {
             encryptionKey: artifactBucket.encryptionKey,
             buildImage: options.buildImage,
             computeType: codebuild.ComputeType.LARGE,
-            buildSpecPath: options.buildSpecPath,
+            buildSpec: codebuild.BuildSpec.fromAsset(options.buildSpecPath),
             description: `[${identifier}] ${options.description}`,
           }).project,
       },
