@@ -15,6 +15,11 @@ updates:
           - aws-cdk-lib
           - constructs
           - cdk-nag
+      # The tool loads its preset by name, so the two are updated together.
+      conventional-changelog:
+        patterns:
+          - conventional-changelog
+          - conventional-changelog-conventionalcommits
     ignore:
       # Exception: the types follow the Node major that CI and the dev container
       # run. This ends when the Node version moves, which the Node release
